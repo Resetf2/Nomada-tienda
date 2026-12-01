@@ -213,12 +213,7 @@ function CartDrawer({
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
 
   useEffect(() => {
-    if (!open) {
-      setStep("cart")
-      setCheckoutError(null)
-      setCheckoutLoading(false)
-      return
-    }
+    if (!open) return
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose()
@@ -570,7 +565,13 @@ export default function Home() {
   const [addedProductId, setAddedProductId] = useState<string | null>(null)
   const addedTimerRef = useRef<number | null>(null)
 
-  const closeCart = useCallback(() => setIsCartOpen(false), [])
+  const [cartSession, setCartSession] = useState(0)
+
+  // Cambiar la key reinicia el paso y los errores del panel al cerrarlo.
+  const closeCart = useCallback(() => {
+    setIsCartOpen(false)
+    setCartSession((n) => n + 1)
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -940,6 +941,7 @@ export default function Home() {
       </footer>
 
       <CartDrawer
+        key={cartSession}
         open={isCartOpen}
         items={cartItems}
         onClose={closeCart}

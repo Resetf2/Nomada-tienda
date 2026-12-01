@@ -51,11 +51,11 @@ function digitsOnly(value: string) {
   return value.replace(/\D/g, "")
 }
 
-/** Formatea a E.164 México: 52 + 10 dígitos. */
+/** WhatsApp México: 521 + 10 dígitos. */
 function formatMexicoWhatsApp(raw: string) {
   const digits = digitsOnly(raw)
-  if (digits.length === 10) return `52${digits}`
-  if (digits.length === 12 && digits.startsWith("52")) return digits
+  if (digits.length === 10) return `521${digits}`
+  if (digits.length === 12 && digits.startsWith("52")) return `521${digits.slice(2)}`
   if (digits.length === 13 && digits.startsWith("521")) return digits
   return digits
 }
@@ -126,8 +126,11 @@ async function notifyWhatsAppOrder(params: {
   const adminTo = formatMexicoWhatsApp(adminRaw)
   if (adminTo) recipients.add(adminTo)
 
-  for (const to of recipients) {
-    await sendWhatsAppText(to, message)
+  const results = await Promise.allSettled(
+    [...recipients].map((to) => sendWhatsAppText(to, message)),
+  )
+  for (const result of results) {
+    if (result.status === "rejected") console.error(result.reason)
   }
 }
 
@@ -163,13 +166,32 @@ export async function POST(request: Request) {
       )
     }
 
-    const normalizedItems = items.map((item) => ({
-      id: String(item.id),
-      name: String(item.name),
-      price: Number(item.price),
-      quantity: Math.max(1, Math.floor(Number(item.quantity) || 1)),
-      image: item.image ?? null,
-    }))
+    // Nombre y precio salen de Supabase: los del navegador son manipulables.
+    const supabase = getSupabase()
+    const { data: catalog, error: catalogError } = await supabase
+      .from("productos")
+      .select("id, Nombre, Precio, imagen_url")
+      .in("id", items.map((item) => item.id))
+
+    if (catalogError) {
+      console.error("Error al validar productos en Supabase:", catalogError)
+      return Response.json(
+        { error: "No se pudieron validar los productos. Intenta de nuevo." },
+        { status: 500 },
+      )
+    }
+
+    const byId = new Map((catalog ?? []).map((row) => [String(row.id), row]))
+    const normalizedItems = items.map((item) => {
+      const row = byId.get(String(item.id))
+      return {
+        id: String(item.id),
+        name: String(row?.Nombre ?? ""),
+        price: Number(row?.Precio),
+        quantity: Math.max(1, Math.floor(Number(item.quantity) || 1)),
+        image: row?.imagen_url ? String(row.imagen_url) : null,
+      }
+    })
 
     if (
       normalizedItems.some(
@@ -195,7 +217,6 @@ export async function POST(request: Request) {
       .map((item) => `${item.quantity}x ${item.name}`)
       .join(", ")
 
-    const supabase = getSupabase()
     const { data: pedido, error: orderError } = await supabase
       .from("pedidos")
       .insert({
