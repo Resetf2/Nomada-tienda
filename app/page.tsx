@@ -14,6 +14,7 @@ const links = [
   { label: "Inicio", href: "#" },
   { label: "Colección", href: "#coleccion" },
   { label: "Atelier", href: "#atelier" },
+  { label: "Rastrear pedido", href: "/rastreo" },
   { label: "Contacto", href: "#footer" },
 ]
 
@@ -179,15 +180,34 @@ type CheckoutForm = {
   name: string
   email: string
   phone: string
-  address: string
+  cp: string
+  estado: string
+  municipio: string
+  colonia: string
+  calle: string
+  numExt: string
+  numInt: string
+  referencias: string
 }
 
 const emptyCheckoutForm: CheckoutForm = {
   name: "",
   email: "",
   phone: "",
-  address: "",
+  cp: "",
+  estado: "",
+  municipio: "",
+  colonia: "",
+  calle: "",
+  numExt: "",
+  numInt: "",
+  referencias: "",
 }
+
+const OTRA_COLONIA = "__otra__"
+const inputClass =
+  "mt-2 w-full border border-[#111111]/15 bg-transparent px-3 py-3 text-sm text-[#111111] outline-none transition-colors focus:border-[#111111]"
+const labelClass = "text-[10px] uppercase tracking-[0.25em] text-[#B89768]"
 
 function CartDrawer({
   open,
@@ -208,6 +228,10 @@ function CartDrawer({
   const [form, setForm] = useState<CheckoutForm>(emptyCheckoutForm)
   const [checkoutError, setCheckoutError] = useState<string | null>(null)
   const [checkoutLoading, setCheckoutLoading] = useState(false)
+  const [colonias, setColonias] = useState<string[]>([])
+  const [coloniaOtra, setColoniaOtra] = useState(false)
+  const [cpStatus, setCpStatus] = useState<"idle" | "loading" | "ok" | "error">("idle")
+  const [calles, setCalles] = useState<string[]>([])
 
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0)
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
@@ -229,6 +253,52 @@ function CartDrawer({
     }
   }, [open, onClose])
 
+  function handleCpChange(value: string) {
+    const cp = digitsOnly(value).slice(0, 5)
+    setForm((c) => ({ ...c, cp, ...(cp.length < 5 ? { estado: "", municipio: "", colonia: "" } : {}) }))
+    if (cp.length < 5) {
+      setColonias([])
+      setColoniaOtra(false)
+      setCpStatus("idle")
+      return
+    }
+    setCpStatus("loading")
+    fetch(`/api/cp-mexico?cp=${cp}`)
+      .then(async (res) => {
+        const data = (await res.json()) as {
+          estado?: string
+          municipio?: string
+          colonias?: string[]
+        }
+        if (!res.ok) throw new Error()
+        setColonias(data.colonias ?? [])
+        setColoniaOtra(!data.colonias?.length)
+        setForm((c) =>
+          c.cp !== cp
+            ? c
+            : { ...c, estado: data.estado ?? "", municipio: data.municipio ?? "", colonia: "" },
+        )
+        setCpStatus("ok")
+      })
+      .catch(() => {
+        setColonias([])
+        setColoniaOtra(true)
+        setCpStatus("error")
+      })
+  }
+
+  useEffect(() => {
+    const q = form.calle.trim()
+    if (q.length < 3) return
+    const timer = setTimeout(() => {
+      fetch(`/api/calles?q=${encodeURIComponent(q)}&cp=${form.cp}`)
+        .then((res) => res.json())
+        .then((data: { calles?: string[] }) => setCalles(data.calles ?? []))
+        .catch(() => setCalles([]))
+    }, 450)
+    return () => clearTimeout(timer)
+  }, [form.calle, form.cp])
+
   async function handleCheckoutSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setCheckoutError(null)
@@ -238,6 +308,26 @@ function CartDrawer({
       setCheckoutError("El teléfono debe tener exactamente 10 dígitos.")
       return
     }
+
+    if (!/^\d{5}$/.test(form.cp) || form.cp === "00000") {
+      setCheckoutError("Ingresa un código postal mexicano de 5 dígitos.")
+      return
+    }
+    if (!form.estado.trim() || !form.municipio.trim() || !form.colonia.trim()) {
+      setCheckoutError("Completa estado, municipio y colonia.")
+      return
+    }
+
+    const direccion = [
+      `${form.calle.trim()} ${form.numExt.trim()}${form.numInt.trim() ? ` Int. ${form.numInt.trim()}` : ""}`,
+      `Col. ${form.colonia.trim()}`,
+      `${form.municipio.trim()}, ${form.estado.trim()}`,
+      `C.P. ${form.cp}`,
+      "México",
+      form.referencias.trim() ? `Ref: ${form.referencias.trim()}` : "",
+    ]
+      .filter(Boolean)
+      .join(", ")
 
     setCheckoutLoading(true)
 
@@ -250,7 +340,7 @@ function CartDrawer({
             name: form.name.trim(),
             email: form.email.trim(),
             phone: phoneDigits,
-            address: form.address.trim(),
+            address: direccion,
           },
           items: items.map((item) => ({
             id: item.id,
@@ -380,18 +470,141 @@ function CartDrawer({
                 />
               </label>
 
+              <p className="pt-2 text-[10px] uppercase tracking-[0.25em] text-[#111111]/45">
+                Dirección de envío · solo México
+              </p>
+
               <label className="block">
-                <span className="text-[10px] uppercase tracking-[0.25em] text-[#B89768]">
-                  Dirección completa de envío
-                </span>
-                <textarea
+                <span className={labelClass}>Código postal</span>
+                <input
                   required
-                  name="address"
-                  rows={4}
-                  value={form.address}
-                  onChange={(event) => setForm((current) => ({ ...current, address: event.target.value }))}
-                  className="mt-2 w-full resize-none border border-[#111111]/15 bg-transparent px-3 py-3 text-sm text-[#111111] outline-none transition-colors focus:border-[#111111]"
-                  autoComplete="street-address"
+                  name="cp"
+                  inputMode="numeric"
+                  pattern="[0-9]{5}"
+                  maxLength={5}
+                  title="5 dígitos"
+                  value={form.cp}
+                  onChange={(event) => handleCpChange(event.target.value)}
+                  className={inputClass}
+                  autoComplete="postal-code"
+                />
+                {cpStatus === "loading" && (
+                  <span className="mt-1 block text-xs text-[#111111]/50">Buscando…</span>
+                )}
+                {cpStatus === "error" && (
+                  <span className="mt-1 block text-xs text-[#8B1E24]">
+                    No encontramos el CP; completa los datos manualmente.
+                  </span>
+                )}
+              </label>
+
+              <div className="grid grid-cols-2 gap-4">
+                <label className="block">
+                  <span className={labelClass}>Estado</span>
+                  <input
+                    required
+                    name="estado"
+                    value={form.estado}
+                    onChange={(event) => setForm((c) => ({ ...c, estado: event.target.value }))}
+                    className={inputClass}
+                    autoComplete="address-level1"
+                  />
+                </label>
+                <label className="block">
+                  <span className={labelClass}>Municipio / Alcaldía</span>
+                  <input
+                    required
+                    name="municipio"
+                    value={form.municipio}
+                    onChange={(event) => setForm((c) => ({ ...c, municipio: event.target.value }))}
+                    className={inputClass}
+                    autoComplete="address-level2"
+                  />
+                </label>
+              </div>
+
+              <label className="block">
+                <span className={labelClass}>Colonia</span>
+                {colonias.length > 0 && (
+                  <select
+                    value={coloniaOtra ? OTRA_COLONIA : form.colonia}
+                    onChange={(event) => {
+                      const v = event.target.value
+                      setColoniaOtra(v === OTRA_COLONIA)
+                      setForm((c) => ({ ...c, colonia: v === OTRA_COLONIA ? "" : v }))
+                    }}
+                    className={inputClass}
+                    required={!coloniaOtra}
+                  >
+                    <option value="">Selecciona tu colonia</option>
+                    {colonias.map((colonia) => (
+                      <option key={colonia} value={colonia}>
+                        {colonia}
+                      </option>
+                    ))}
+                    <option value={OTRA_COLONIA}>Otra (escribir)</option>
+                  </select>
+                )}
+                {(colonias.length === 0 || coloniaOtra) && (
+                  <input
+                    required
+                    name="colonia"
+                    placeholder="Escribe tu colonia"
+                    value={form.colonia}
+                    onChange={(event) => setForm((c) => ({ ...c, colonia: event.target.value }))}
+                    className={inputClass}
+                  />
+                )}
+              </label>
+
+              <label className="block">
+                <span className={labelClass}>Calle</span>
+                <input
+                  required
+                  name="calle"
+                  list="calles-sugeridas"
+                  value={form.calle}
+                  onChange={(event) => setForm((c) => ({ ...c, calle: event.target.value }))}
+                  className={inputClass}
+                  autoComplete="address-line1"
+                />
+                <datalist id="calles-sugeridas">
+                  {calles.map((calle) => (
+                    <option key={calle} value={calle} />
+                  ))}
+                </datalist>
+              </label>
+
+              <div className="grid grid-cols-2 gap-4">
+                <label className="block">
+                  <span className={labelClass}>Núm. exterior</span>
+                  <input
+                    required
+                    name="numExt"
+                    value={form.numExt}
+                    onChange={(event) => setForm((c) => ({ ...c, numExt: event.target.value }))}
+                    className={inputClass}
+                  />
+                </label>
+                <label className="block">
+                  <span className={labelClass}>Núm. interior</span>
+                  <input
+                    name="numInt"
+                    value={form.numInt}
+                    onChange={(event) => setForm((c) => ({ ...c, numInt: event.target.value }))}
+                    className={inputClass}
+                  />
+                </label>
+              </div>
+
+              <label className="block">
+                <span className={labelClass}>Referencias</span>
+                <textarea
+                  name="referencias"
+                  rows={2}
+                  value={form.referencias}
+                  onChange={(event) => setForm((c) => ({ ...c, referencias: event.target.value }))}
+                  className={`${inputClass} resize-none`}
                 />
               </label>
 
@@ -915,6 +1128,11 @@ export default function Home() {
               <li>
                 <a href="#atelier" className="hover:text-[#111111]">
                   Atelier
+                </a>
+              </li>
+              <li>
+                <a href="/rastreo" className="hover:text-[#111111]">
+                  Rastrear pedido
                 </a>
               </li>
               <li>
