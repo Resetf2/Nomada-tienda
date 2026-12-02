@@ -780,13 +780,17 @@ export default function Home() {
 
   const [cartSession, setCartSession] = useState(0)
   const [showSuccess, setShowSuccess] = useState(false)
+  const [pedidoId, setPedidoId] = useState("")
+  const [idCopied, setIdCopied] = useState(false)
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    if (params.get("pago") !== "exitoso") return
+    if (params.get("exito") !== "true") return
     setCartItems([])
+    setPedidoId(params.get("pedido_id") ?? "")
     setShowSuccess(true)
-    params.delete("pago")
+    params.delete("exito")
+    params.delete("pedido_id")
     const qs = params.toString()
     window.history.replaceState(
       null,
@@ -1193,9 +1197,27 @@ export default function Home() {
             <p className="mt-5 text-[15px] leading-relaxed text-[#111111]/65">
               Tu pedido está en preparación. Te avisaremos por WhatsApp cuando salga hacia ti.
             </p>
+            {pedidoId && (
+              <div className="mt-6 flex items-center justify-center gap-3 border-y border-[#111111]/10 py-4">
+                <p className="[font-family:var(--font-playfair),Georgia,serif] text-xl text-[#111111]">
+                  Pedido #{pedidoId}
+                </p>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(pedidoId)
+                    setIdCopied(true)
+                    setTimeout(() => setIdCopied(false), 1800)
+                  }}
+                  className="border border-[#111111]/20 px-3 py-1 text-[10px] uppercase tracking-[0.2em] transition-colors hover:border-[#111111]"
+                >
+                  {idCopied ? "Copiado" : "Copiar"}
+                </button>
+              </div>
+            )}
             <div className="mt-9 flex flex-col gap-3">
               <a
-                href="/rastreo"
+                href={pedidoId ? `/rastreo?pedido=${encodeURIComponent(pedidoId)}` : "/rastreo"}
                 className="bg-[#111111] px-4 py-3.5 text-[11px] font-medium uppercase tracking-[0.25em] text-white transition-colors hover:bg-[#8B1E24]"
               >
                 Rastrear mi pedido

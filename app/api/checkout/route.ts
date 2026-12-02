@@ -272,7 +272,7 @@ export async function POST(request: Request) {
           },
         },
       })),
-      success_url: `${origin}/?pago=exitoso`,
+      success_url: `${origin}/?exito=true&pedido_id=${encodeURIComponent(String(pedido.id))}`,
       cancel_url: `${origin}/?pago=cancelado`,
       metadata: {
         pedido_id: String(pedido.id),

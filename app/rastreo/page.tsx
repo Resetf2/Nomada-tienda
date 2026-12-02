@@ -46,6 +46,11 @@ export default function RastreoPage() {
   const pedidoId = pedido ? String(pedido.id) : null
 
   useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("pedido")
+    if (q) setId(q)
+  }, [])
+
+  useEffect(() => {
     if (!pedidoId) return
     const channel = supabase
       .channel(`pedido-${pedidoId}`)
