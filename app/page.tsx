@@ -779,6 +779,21 @@ export default function Home() {
   const addedTimerRef = useRef<number | null>(null)
 
   const [cartSession, setCartSession] = useState(0)
+  const [showSuccess, setShowSuccess] = useState(false)
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get("pago") !== "exitoso") return
+    setCartItems([])
+    setShowSuccess(true)
+    params.delete("pago")
+    const qs = params.toString()
+    window.history.replaceState(
+      null,
+      "",
+      window.location.pathname + (qs ? `?${qs}` : "") + window.location.hash,
+    )
+  }, [])
 
   // Cambiar la key reinicia el paso y los errores del panel al cerrarlo.
   const closeCart = useCallback(() => {
@@ -1157,6 +1172,45 @@ export default function Home() {
           © 2026 Nómada. · Alta cosmética cruelty-free
         </div>
       </footer>
+
+      {showSuccess && (
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-[#111111]/60 px-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="success-title"
+            className="w-full max-w-md border border-[#B89768]/60 bg-[#FAF8F6] px-8 py-12 text-center"
+          >
+            <p className="text-[10px] uppercase tracking-[0.25em] text-[#B89768]">
+              Pago confirmado
+            </p>
+            <h2
+              id="success-title"
+              className="mt-4 [font-family:var(--font-playfair),Georgia,serif] text-3xl leading-tight text-[#111111]"
+            >
+              Gracias por elegir Nómada<span className="text-[#B89768]">.</span>
+            </h2>
+            <p className="mt-5 text-[15px] leading-relaxed text-[#111111]/65">
+              Tu pedido está en preparación. Te avisaremos por WhatsApp cuando salga hacia ti.
+            </p>
+            <div className="mt-9 flex flex-col gap-3">
+              <a
+                href="/rastreo"
+                className="bg-[#111111] px-4 py-3.5 text-[11px] font-medium uppercase tracking-[0.25em] text-white transition-colors hover:bg-[#8B1E24]"
+              >
+                Rastrear mi pedido
+              </a>
+              <button
+                type="button"
+                onClick={() => setShowSuccess(false)}
+                className="border border-[#111111]/20 px-4 py-3 text-[11px] font-medium uppercase tracking-[0.25em] text-[#111111] transition-colors hover:border-[#B89768] hover:text-[#B89768]"
+              >
+                Seguir explorando
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <CartDrawer
         key={cartSession}
