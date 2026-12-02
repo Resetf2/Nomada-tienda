@@ -19,9 +19,9 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: "Nómada. | Alta Cosmética",
+  title: "NÓMADA. | Alta Cosmética y Maquillaje",
   description:
-    "Labiales, rostro y rituales de alta pigmentación. Cosmética de lujo cruelty-free.",
+    "NÓMADA. es una casa de alta cosmética y maquillaje editorial: labiales, rostro y rituales de pigmento puro, acabados atemporales y fórmulas cruelty-free.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

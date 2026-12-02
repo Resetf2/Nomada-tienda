@@ -72,6 +72,47 @@ function matchesFilter(product: Producto, filter: Filter) {
   return map[filter].some((keyword) => haystack.includes(keyword))
 }
 
+function Reveal({
+  children,
+  className = "",
+  delay = 0,
+  as: Tag = "div",
+}: {
+  children: React.ReactNode
+  className?: string
+  delay?: number
+  as?: "div" | "li" | "section"
+}) {
+  const ref = useRef<HTMLElement | null>(null)
+  const [visible, setVisible] = useState(false)
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisible(true)
+          observer.disconnect()
+        }
+      },
+      { threshold: 0.12 },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <Tag
+      ref={ref as never}
+      style={{ "--reveal-delay": `${delay}ms` } as React.CSSProperties}
+      className={`reveal ${visible ? "is-visible" : ""} ${className}`}
+    >
+      {children}
+    </Tag>
+  )
+}
+
 function Navbar({
   cartCount,
   setIsCartOpen,
@@ -103,7 +144,7 @@ function Navbar({
                 <a
                   href={link.href}
                   aria-current={isActive ? "page" : undefined}
-                  className={`group relative py-1 text-[11px] uppercase tracking-[0.25em] transition-colors hover:text-[#111111] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
+                  className={`group relative py-1 text-[11px] uppercase tracking-[0.22em] transition-all duration-500 lux-ease hover:text-[#111111] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
                     isActive ? "text-[#111111]" : "text-[#111111]/55"
                   }`}
                 >
@@ -125,7 +166,7 @@ function Navbar({
             type="button"
             onClick={() => setIsCartOpen(true)}
             aria-label={`Bolsa de compras, ${cartCount} ${cartCount === 1 ? "producto" : "productos"}`}
-            className="relative z-10 grid size-10 cursor-pointer place-items-center text-[#111111] transition-colors hover:text-[#B89768] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+            className="relative z-10 grid size-10 cursor-pointer place-items-center text-[#111111] transition-all duration-500 lux-ease hover:text-[#B89768] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="pointer-events-none">
               <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
@@ -166,7 +207,7 @@ function Navbar({
             key={link.label}
             href={link.href}
             aria-current={link.label === active ? "page" : undefined}
-            className="block border-b border-[#111111]/10 py-3 text-[12px] uppercase tracking-[0.25em] text-[#111111] last:border-b-0"
+            className="block border-b border-[#111111]/10 py-3 text-[12px] uppercase tracking-[0.22em] text-[#111111] last:border-b-0"
           >
             {link.label}
           </a>
@@ -206,13 +247,13 @@ const emptyCheckoutForm: CheckoutForm = {
 
 const OTRA_COLONIA = "__otra__"
 const inputClass =
-  "mt-2 w-full border border-[#111111]/15 bg-transparent px-3 py-3 text-sm text-[#111111] outline-none transition-colors focus:border-[#111111]"
-const labelClass = "text-[10px] uppercase tracking-[0.25em] text-[#B89768]"
+  "mt-2 w-full border border-[#111111]/15 bg-transparent px-3 py-3 text-sm text-[#111111] outline-none transition-all duration-500 lux-ease focus:border-[#111111]"
+const labelClass = "text-[10px] uppercase tracking-[0.22em] text-[#B89768]"
 
 function CartDrawer({
   open,
   items,
-  onClose,
+  onClose: onCloseNow,
   onIncrease,
   onDecrease,
   onRemove,
@@ -224,6 +265,7 @@ function CartDrawer({
   onDecrease: (id: string) => void
   onRemove: (id: string) => void
 }) {
+  const [closing, setClosing] = useState(false)
   const [step, setStep] = useState<"cart" | "checkout">("cart")
   const [form, setForm] = useState<CheckoutForm>(emptyCheckoutForm)
   const [checkoutError, setCheckoutError] = useState<string | null>(null)
@@ -232,6 +274,11 @@ function CartDrawer({
   const [coloniaOtra, setColoniaOtra] = useState(false)
   const [cpStatus, setCpStatus] = useState<"idle" | "loading" | "ok" | "error">("idle")
   const [calles, setCalles] = useState<string[]>([])
+
+  const onClose = useCallback(() => {
+    setClosing(true)
+    window.setTimeout(onCloseNow, 380)
+  }, [onCloseNow])
 
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0)
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
@@ -377,18 +424,18 @@ function CartDrawer({
         type="button"
         aria-label="Cerrar bolsa"
         onClick={onClose}
-        className="absolute inset-0 bg-[#111111]/50"
+        className={`absolute inset-0 bg-[#111111]/50 ${closing ? "overlay-out" : "overlay-in"}`}
       />
 
       <aside
         role="dialog"
         aria-modal="true"
         aria-labelledby="cart-title"
-        className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-[#111111]/15 bg-white shadow-[-20px_0_50px_rgba(17,17,17,0.25)]"
+        className={`relative z-10 flex h-full w-full max-w-md flex-col ${closing ? "drawer-out" : "drawer-in"} border-l border-[#111111]/15 bg-white shadow-[-20px_0_50px_rgba(17,17,17,0.25)]`}
       >
         <div className="flex items-center justify-between border-b border-[#111111]/10 px-6 py-5">
           <div>
-            <p className="text-[10px] uppercase tracking-[0.25em] text-[#B89768]">
+            <p className="text-[10px] uppercase tracking-[0.22em] text-[#B89768]">
               {step === "cart" ? "Bolsa" : "Envío"}
             </p>
             <h2
@@ -402,7 +449,7 @@ function CartDrawer({
             type="button"
             onClick={onClose}
             aria-label="Cerrar bolsa"
-            className="grid size-10 place-items-center text-[#111111] transition-colors hover:text-[#B89768] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+            className="grid size-10 place-items-center text-[#111111] transition-all duration-500 lux-ease hover:text-[#B89768] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true">
               <path d="M6 6l12 12M18 6 6 18" />
@@ -418,7 +465,7 @@ function CartDrawer({
               </p>
 
               <label className="block">
-                <span className="text-[10px] uppercase tracking-[0.25em] text-[#B89768]">
+                <span className="text-[10px] uppercase tracking-[0.22em] text-[#B89768]">
                   Nombre completo
                 </span>
                 <input
@@ -426,13 +473,13 @@ function CartDrawer({
                   name="name"
                   value={form.name}
                   onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
-                  className="mt-2 w-full border border-[#111111]/15 bg-transparent px-3 py-3 text-sm text-[#111111] outline-none transition-colors focus:border-[#111111]"
+                  className="mt-2 w-full border border-[#111111]/15 bg-transparent px-3 py-3 text-sm text-[#111111] outline-none transition-all duration-500 lux-ease focus:border-[#111111]"
                   autoComplete="name"
                 />
               </label>
 
               <label className="block">
-                <span className="text-[10px] uppercase tracking-[0.25em] text-[#B89768]">
+                <span className="text-[10px] uppercase tracking-[0.22em] text-[#B89768]">
                   Correo electrónico
                 </span>
                 <input
@@ -441,13 +488,13 @@ function CartDrawer({
                   name="email"
                   value={form.email}
                   onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
-                  className="mt-2 w-full border border-[#111111]/15 bg-transparent px-3 py-3 text-sm text-[#111111] outline-none transition-colors focus:border-[#111111]"
+                  className="mt-2 w-full border border-[#111111]/15 bg-transparent px-3 py-3 text-sm text-[#111111] outline-none transition-all duration-500 lux-ease focus:border-[#111111]"
                   autoComplete="email"
                 />
               </label>
 
               <label className="block">
-                <span className="text-[10px] uppercase tracking-[0.25em] text-[#B89768]">
+                <span className="text-[10px] uppercase tracking-[0.22em] text-[#B89768]">
                   Teléfono
                 </span>
                 <input
@@ -465,12 +512,12 @@ function CartDrawer({
                       phone: digitsOnly(event.target.value).slice(0, 10),
                     }))
                   }
-                  className="mt-2 w-full border border-[#111111]/15 bg-transparent px-3 py-3 text-sm text-[#111111] outline-none transition-colors focus:border-[#111111]"
+                  className="mt-2 w-full border border-[#111111]/15 bg-transparent px-3 py-3 text-sm text-[#111111] outline-none transition-all duration-500 lux-ease focus:border-[#111111]"
                   autoComplete="tel"
                 />
               </label>
 
-              <p className="pt-2 text-[10px] uppercase tracking-[0.25em] text-[#111111]/45">
+              <p className="pt-2 text-[10px] uppercase tracking-[0.22em] text-[#111111]/45">
                 Dirección de envío · solo México
               </p>
 
@@ -625,7 +672,7 @@ function CartDrawer({
               <button
                 type="button"
                 onClick={onClose}
-                className="mt-8 border border-[#111111] px-6 py-3 text-[11px] font-medium uppercase tracking-[0.25em] text-[#111111] transition-colors hover:border-[#B89768] hover:text-[#B89768]"
+                className="mt-8 border border-[#111111] px-6 py-3 text-[11px] font-medium uppercase tracking-[0.22em] text-[#111111] transition-all duration-500 lux-ease hover:border-[#B89768] hover:text-[#B89768]"
               >
                 Seguir explorando
               </button>
@@ -655,7 +702,7 @@ function CartDrawer({
                         type="button"
                         onClick={() => onRemove(item.id)}
                         aria-label={`Quitar ${item.name}`}
-                        className="text-[10px] uppercase tracking-[0.2em] text-[#111111]/45 transition-colors hover:text-[#8B1E24]"
+                        className="text-[10px] uppercase tracking-[0.2em] text-[#111111]/45 transition-all duration-500 lux-ease hover:text-[#8B1E24]"
                       >
                         Quitar
                       </button>
@@ -671,7 +718,7 @@ function CartDrawer({
                           type="button"
                           onClick={() => onDecrease(item.id)}
                           aria-label={`Reducir cantidad de ${item.name}`}
-                          className="grid size-9 place-items-center text-[#111111] transition-colors hover:bg-[#111111] hover:text-white"
+                          className="grid size-9 place-items-center text-[#111111] transition-all duration-500 lux-ease hover:bg-[#111111] hover:text-white"
                         >
                           −
                         </button>
@@ -682,7 +729,7 @@ function CartDrawer({
                           type="button"
                           onClick={() => onIncrease(item.id)}
                           aria-label={`Aumentar cantidad de ${item.name}`}
-                          className="grid size-9 place-items-center text-[#111111] transition-colors hover:bg-[#111111] hover:text-white"
+                          className="grid size-9 place-items-center text-[#111111] transition-all duration-500 lux-ease hover:bg-[#111111] hover:text-white"
                         >
                           +
                         </button>
@@ -701,7 +748,7 @@ function CartDrawer({
         <div className="border-t border-[#111111]/10 px-6 py-6">
           <div className="flex items-end justify-between gap-4">
             <div>
-              <p className="text-[10px] uppercase tracking-[0.25em] text-[#B89768]">
+              <p className="text-[10px] uppercase tracking-[0.22em] text-[#B89768]">
                 {itemCount} {itemCount === 1 ? "pieza" : "piezas"}
               </p>
               <p className="mt-2 text-[11px] uppercase tracking-[0.2em] text-[#111111]/55">
@@ -722,7 +769,7 @@ function CartDrawer({
                 type="submit"
                 form="checkout-form"
                 disabled={checkoutLoading || items.length === 0}
-                className="w-full bg-[#111111] px-4 py-3.5 text-[11px] font-medium uppercase tracking-[0.25em] text-white transition-colors hover:bg-[#8B1E24] disabled:cursor-not-allowed disabled:bg-[#111111]/25 disabled:hover:bg-[#111111]/25"
+                className="w-full bg-[#111111] px-4 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-white transition-all duration-500 lux-ease hover:bg-[#8B1E24] disabled:cursor-not-allowed disabled:bg-[#111111]/25 disabled:hover:bg-[#111111]/25"
               >
                 {checkoutLoading ? "Redirigiendo…" : "Proceder al pago"}
               </button>
@@ -733,7 +780,7 @@ function CartDrawer({
                   setCheckoutError(null)
                 }}
                 disabled={checkoutLoading}
-                className="w-full border border-[#111111]/20 px-4 py-3 text-[11px] font-medium uppercase tracking-[0.25em] text-[#111111] transition-colors hover:border-[#B89768] hover:text-[#B89768]"
+                className="w-full border border-[#111111]/20 px-4 py-3 text-[11px] font-medium uppercase tracking-[0.22em] text-[#111111] transition-all duration-500 lux-ease hover:border-[#B89768] hover:text-[#B89768]"
               >
                 Volver a la bolsa
               </button>
@@ -746,7 +793,7 @@ function CartDrawer({
                 setCheckoutError(null)
                 setStep("checkout")
               }}
-              className="mt-5 w-full bg-[#111111] px-4 py-3.5 text-[11px] font-medium uppercase tracking-[0.25em] text-white transition-colors hover:bg-[#8B1E24] disabled:cursor-not-allowed disabled:bg-[#111111]/25 disabled:hover:bg-[#111111]/25"
+              className="mt-5 w-full bg-[#111111] px-4 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-white transition-all duration-500 lux-ease hover:bg-[#8B1E24] disabled:cursor-not-allowed disabled:bg-[#111111]/25 disabled:hover:bg-[#111111]/25"
             >
               Finalizar pedido
             </button>
@@ -898,7 +945,7 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-[#FAF8F6] text-[#111111]">
-      <div className="bg-[#111111] px-4 py-2.5 text-center text-[10px] font-medium uppercase tracking-[0.25em] text-white sm:text-[11px]">
+      <div className="bg-[#111111] px-4 py-2.5 text-center text-[10px] font-medium uppercase tracking-[0.22em] text-white sm:text-[11px]">
         Envío cortesía en compras desde $999 MXN · Alta cosmética cruelty-free
       </div>
 
@@ -908,7 +955,7 @@ export default function Home() {
         <section className="border-b border-[#111111]/10">
           <div className="mx-auto grid max-w-[1200px] lg:grid-cols-2">
             <div className="animate-fade-up flex flex-col justify-center px-6 py-16 sm:px-10 sm:py-24 lg:pr-16">
-              <p className="text-[11px] uppercase tracking-[0.25em] text-[#B89768]">
+              <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">
                 Colección Haute Beauté
               </p>
               <h1 className="mt-6 max-w-xl [font-family:var(--font-playfair),Georgia,serif] text-4xl leading-[1.12] text-[#111111] sm:text-5xl lg:text-[3.35rem]">
@@ -921,13 +968,13 @@ export default function Home() {
               <div className="mt-10 flex flex-wrap gap-3">
                 <a
                   href="#coleccion"
-                  className="inline-flex items-center justify-center bg-[#111111] px-7 py-3.5 text-[11px] font-medium uppercase tracking-[0.25em] text-white transition-colors hover:bg-[#8B1E24] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+                  className="inline-flex items-center justify-center bg-[#111111] px-7 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-white transition-all duration-500 lux-ease hover:bg-[#8B1E24] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
                 >
                   Explorar Colección
                 </a>
                 <a
                   href="#coleccion"
-                  className="inline-flex items-center justify-center border border-[#111111] px-7 py-3.5 text-[11px] font-medium uppercase tracking-[0.25em] text-[#111111] transition-colors hover:border-[#B89768] hover:text-[#B89768] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+                  className="inline-flex items-center justify-center border border-[#111111] px-7 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-[#111111] transition-all duration-500 lux-ease hover:border-[#B89768] hover:text-[#B89768] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
                 >
                   Tonos Icónicos
                 </a>
@@ -943,7 +990,7 @@ export default function Home() {
               <div className="absolute inset-0 bg-gradient-to-t from-[#111111]/45 via-transparent to-transparent" />
               <div className="absolute bottom-8 left-6 right-6 sm:left-auto sm:right-8 sm:max-w-xs">
                 <div className="border border-[#B89768]/60 bg-[#FAF8F6]/92 px-5 py-4 backdrop-blur-sm">
-                  <p className="text-[10px] uppercase tracking-[0.25em] text-[#8B1E24]">
+                  <p className="text-[10px] uppercase tracking-[0.22em] text-[#8B1E24]">
                     Firma Nómada
                   </p>
                   <p className="mt-2 [font-family:var(--font-playfair),Georgia,serif] text-lg leading-snug text-[#111111]">
@@ -955,10 +1002,10 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="coleccion" className="mx-auto max-w-[1200px] px-6 py-20 sm:py-24">
-          <div className="flex flex-col gap-8 sm:flex-row sm:items-end sm:justify-between">
+        <section id="coleccion" className="mx-auto max-w-[1200px] px-6 py-24 sm:py-32">
+          <Reveal className="flex flex-col gap-8 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="text-[11px] uppercase tracking-[0.25em] text-[#B89768]">
+              <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">
                 Escaparate
               </p>
               <h2 className="mt-3 [font-family:var(--font-playfair),Georgia,serif] text-3xl text-[#111111] sm:text-4xl">
@@ -980,7 +1027,7 @@ export default function Home() {
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => setFilter(item)}
-                    className={`pb-2 text-[11px] uppercase tracking-[0.25em] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
+                    className={`pb-2 text-[11px] uppercase tracking-[0.22em] transition-all duration-500 lux-ease focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
                       isActive
                         ? "border-b border-[#8B1E24] text-[#111111]"
                         : "text-[#111111]/45 hover:text-[#111111]"
@@ -991,7 +1038,7 @@ export default function Home() {
                 )
               })}
             </div>
-          </div>
+          </Reveal>
 
           {status === "loading" && (
             <p className="mt-14 text-sm tracking-wide text-[#111111]/70">
@@ -1024,13 +1071,13 @@ export default function Home() {
                 const id = productId(product)
                 const justAdded = addedProductId === id
                 return (
-                  <li key={`${product.Nombre}-${index}`} className="group flex flex-col">
+                  <Reveal as="li" delay={(index % 4) * 90} key={`${product.Nombre}-${index}`} className="group flex flex-col transition-transform duration-500 lux-ease hover:-translate-y-1">
                     <div className="relative overflow-hidden bg-[#ECE7E1]">
                       {product.imagen_url ? (
                         <img
                           src={product.imagen_url}
                           alt={product.Nombre}
-                          className="aspect-[4/5] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                          className="aspect-[4/5] w-full object-cover transition-transform duration-[900ms] lux-ease group-hover:scale-[1.04]"
                         />
                       ) : (
                         <div className="aspect-[4/5] w-full bg-[#E5DFD7]" />
@@ -1066,7 +1113,7 @@ export default function Home() {
                       type="button"
                       onClick={() => addToCart(product)}
                       aria-live="polite"
-                      className={`mt-5 px-4 py-3 text-[11px] font-medium uppercase tracking-[0.25em] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
+                      className={`mt-5 px-4 py-3 text-[11px] font-medium uppercase tracking-[0.22em] transition-all duration-500 lux-ease focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
                         justAdded
                           ? "bg-[#B89768] text-white"
                           : "bg-[#111111] text-white hover:bg-[#8B1E24]"
@@ -1074,7 +1121,7 @@ export default function Home() {
                     >
                       {justAdded ? "AÑADIDO ✓" : "Añadir a la bolsa"}
                     </button>
-                  </li>
+                  </Reveal>
                 )
               })}
             </ul>
@@ -1082,9 +1129,9 @@ export default function Home() {
         </section>
 
         <section id="atelier" className="bg-[#111111] text-[#FAF8F6]">
-          <div className="mx-auto max-w-[1200px] px-6 py-20 sm:py-24">
+          <Reveal className="mx-auto max-w-[1200px] px-6 py-24 sm:py-32">
             <div className="max-w-2xl">
-              <p className="text-[11px] uppercase tracking-[0.25em] text-[#B89768]">
+              <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">
                 El Atelier Nómada
               </p>
               <h2 className="mt-4 [font-family:var(--font-playfair),Georgia,serif] text-3xl leading-tight sm:text-4xl">
@@ -1112,7 +1159,7 @@ export default function Home() {
                 },
               ].map((item) => (
                 <li key={item.title}>
-                  <p className="text-[11px] uppercase tracking-[0.25em] text-[#B89768]">
+                  <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">
                     Sello
                   </p>
                   <h3 className="mt-3 [font-family:var(--font-playfair),Georgia,serif] text-2xl text-[#FAF8F6]">{item.title}</h3>
@@ -1120,7 +1167,7 @@ export default function Home() {
                 </li>
               ))}
             </ul>
-          </div>
+          </Reveal>
         </section>
       </main>
 
@@ -1137,7 +1184,7 @@ export default function Home() {
           </div>
 
           <div>
-            <p className="text-[11px] uppercase tracking-[0.25em] text-[#B89768]">Maison</p>
+            <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">Maison</p>
             <ul className="mt-4 space-y-3 text-sm text-[#111111]/70">
               <li>
                 <a href="#coleccion" className="hover:text-[#111111]">
@@ -1163,7 +1210,7 @@ export default function Home() {
           </div>
 
           <div>
-            <p className="text-[11px] uppercase tracking-[0.25em] text-[#B89768]">Servicio</p>
+            <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">Servicio</p>
             <ul className="mt-4 space-y-3 text-sm text-[#111111]/70">
               <li>Envíos a todo México</li>
               <li>Devoluciones en 15 días</li>
@@ -1172,7 +1219,7 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="border-t border-[#111111]/10 px-6 py-5 text-center text-[10px] uppercase tracking-[0.25em] text-[#111111]/45">
+        <div className="border-t border-[#111111]/10 px-6 py-5 text-center text-[10px] uppercase tracking-[0.22em] text-[#111111]/45">
           © 2026 Nómada. · Alta cosmética cruelty-free
         </div>
       </footer>
@@ -1185,7 +1232,7 @@ export default function Home() {
             aria-labelledby="success-title"
             className="w-full max-w-md border border-[#B89768]/60 bg-[#FAF8F6] px-8 py-12 text-center"
           >
-            <p className="text-[10px] uppercase tracking-[0.25em] text-[#B89768]">
+            <p className="text-[10px] uppercase tracking-[0.22em] text-[#B89768]">
               Pago confirmado
             </p>
             <h2
@@ -1209,7 +1256,7 @@ export default function Home() {
                     setIdCopied(true)
                     setTimeout(() => setIdCopied(false), 1800)
                   }}
-                  className="border border-[#111111]/20 px-3 py-1 text-[10px] uppercase tracking-[0.2em] transition-colors hover:border-[#111111]"
+                  className="border border-[#111111]/20 px-3 py-1 text-[10px] uppercase tracking-[0.2em] transition-all duration-500 lux-ease hover:border-[#111111]"
                 >
                   {idCopied ? "Copiado" : "Copiar"}
                 </button>
@@ -1218,14 +1265,14 @@ export default function Home() {
             <div className="mt-9 flex flex-col gap-3">
               <a
                 href={pedidoId ? `/rastreo?pedido=${encodeURIComponent(pedidoId)}` : "/rastreo"}
-                className="bg-[#111111] px-4 py-3.5 text-[11px] font-medium uppercase tracking-[0.25em] text-white transition-colors hover:bg-[#8B1E24]"
+                className="bg-[#111111] px-4 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-white transition-all duration-500 lux-ease hover:bg-[#8B1E24]"
               >
                 Rastrear mi pedido
               </a>
               <button
                 type="button"
                 onClick={() => setShowSuccess(false)}
-                className="border border-[#111111]/20 px-4 py-3 text-[11px] font-medium uppercase tracking-[0.25em] text-[#111111] transition-colors hover:border-[#B89768] hover:text-[#B89768]"
+                className="border border-[#111111]/20 px-4 py-3 text-[11px] font-medium uppercase tracking-[0.22em] text-[#111111] transition-all duration-500 lux-ease hover:border-[#B89768] hover:text-[#B89768]"
               >
                 Seguir explorando
               </button>
