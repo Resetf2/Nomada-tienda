@@ -17,9 +17,8 @@
   --color-noir: #111111;
   --color-champagne: #b89768;
   --color-carmine: #8b1e24;
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-serif: var(--font-playfair), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-jakarta);
+  --font-serif: var(--font-cormorant), Georgia, "Times New Roman", serif;
 }
 
 html {
@@ -29,11 +28,11 @@ html {
 body {
   background: #faf8f6;
   color: #111111;
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--font-jakarta), system-ui, sans-serif;
 }
 
 .font-display {
-  font-family: var(--font-playfair), Georgia, "Times New Roman", serif;
+  font-family: var(--font-cormorant), Georgia, "Times New Roman", serif;
 }
 
 @keyframes fade-up {
@@ -66,7 +65,7 @@ body {
 
 /* brand typography helper kept for non-Tailwind consumers */
 .nomada-display {
-  font-family: var(--font-playfair), Georgia, "Times New Roman", serif;
+  font-family: var(--font-cormorant), Georgia, "Times New Roman", serif;
 }
 
 .reveal {
@@ -97,3 +96,7 @@ body {
   .reveal { opacity: 1; transform: none; transition: none; }
   .animate-fade-up, .animate-soft-zoom, .drawer-in, .drawer-out, .overlay-in, .overlay-out { animation-duration: 0.01ms; }
 }
+
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.marquee-track { animation: marquee 40s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .marquee-track { animation: none; } }

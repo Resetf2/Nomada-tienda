@@ -121,7 +121,7 @@ export default function RastreoPage() {
         >
           <a
             href="/"
-            className="[font-family:var(--font-playfair),Georgia,serif] text-[1.35rem] font-medium tracking-[0.22em] uppercase"
+            className="[font-family:var(--font-cormorant),Georgia,serif] text-[1.35rem] font-medium tracking-[0.22em] uppercase"
           >
             Nómada<span className="text-[#B89768]">.</span>
           </a>
@@ -142,7 +142,7 @@ export default function RastreoPage() {
 
       <main className="mx-auto max-w-[720px] px-6 py-16">
         <p className={labelClass}>Seguimiento</p>
-        <h1 className="mt-3 [font-family:var(--font-playfair),Georgia,serif] text-4xl">
+        <h1 className="mt-3 [font-family:var(--font-cormorant),Georgia,serif] text-4xl">
           Rastrear pedido
         </h1>
 

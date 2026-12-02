@@ -11,14 +11,10 @@ import {
 import { supabase } from "@/lib/supabase"
 
 const links = [
-  { label: "Inicio", href: "#" },
   { label: "Colección", href: "#coleccion" },
   { label: "Atelier", href: "#atelier" },
-  { label: "Rastrear pedido", href: "/rastreo" },
-  { label: "Contacto", href: "#footer" },
+  { label: "Rastrear Pedido", href: "/rastreo" },
 ]
-
-const filters = ["Todos", "Labiales", "Rostro", "Ojos", "Skincare"] as const
 
 type Producto = {
   id: string
@@ -37,8 +33,6 @@ type CartItem = {
   quantity: number
 }
 
-type Filter = (typeof filters)[number]
-
 const mxn = new Intl.NumberFormat("es-MX", {
   style: "currency",
   currency: "MXN",
@@ -46,9 +40,9 @@ const mxn = new Intl.NumberFormat("es-MX", {
 })
 
 const toneSwatches = [
-  { name: "Rojo rubí", color: "#8B1E24" },
-  { name: "Nude rosado", color: "#D4A5A5" },
-  { name: "Terracota", color: "#A65A3A" },
+  { name: "Carmín", color: "#8B1E24" },
+  { name: "Terracota rosado", color: "#C47D6E" },
+  { name: "Nude rosa", color: "#D8A499" },
 ]
 
 function productId(product: Producto) {
@@ -58,18 +52,6 @@ function productId(product: Producto) {
 
 function digitsOnly(value: string) {
   return value.replace(/\D/g, "")
-}
-
-function matchesFilter(product: Producto, filter: Filter) {
-  if (filter === "Todos") return true
-  const haystack = `${product.Nombre} ${product.Beneficio ?? ""}`.toLowerCase()
-  const map: Record<Exclude<Filter, "Todos">, string[]> = {
-    Labiales: ["labial", "lipstick", "lip", "gloss", "rouge"],
-    Rostro: ["rostro", "base", "blush", "contour", "powder", "polvo", "highlighter"],
-    Ojos: ["ojo", "sombra", "mascara", "máscara", "liner", "ceja"],
-    Skincare: ["piel", "sérum", "serum", "crema", "limpiador", "hidrat", "skincare", "ácido", "acido"],
-  }
-  return map[filter].some((keyword) => haystack.includes(keyword))
 }
 
 function Reveal({
@@ -121,17 +103,17 @@ function Navbar({
   setIsCartOpen: (open: boolean) => void
 }) {
   const [open, setOpen] = useState(false)
-  const active = "Inicio"
+  const active = ""
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#111111]/10 bg-[#FAF8F6]/92 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-[#111111]/10 bg-[#FAF8F6]/80 backdrop-blur-md">
       <nav
         aria-label="Navegación principal"
         className="mx-auto grid h-[4.25rem] max-w-[1200px] grid-cols-[auto_1fr_auto] items-center gap-4 px-6"
       >
         <a
           href="#"
-          className="shrink-0 [font-family:var(--font-playfair),Georgia,serif] text-[1.35rem] font-medium tracking-[0.22em] text-[#111111] uppercase focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+          className="shrink-0 [font-family:var(--font-cormorant),Georgia,serif] text-[1.75rem] font-medium tracking-[0.2em] text-[#111111] uppercase focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
         >
           Nómada<span className="text-[#B89768]">.</span>
         </a>
@@ -176,7 +158,7 @@ function Navbar({
             {cartCount > 0 && (
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute right-[2px] top-1 grid h-[17px] min-w-[17px] place-items-center bg-[#8B1E24] px-1 text-[10px] font-medium text-white"
+                className="pointer-events-none absolute right-[2px] top-1 grid h-[17px] min-w-[17px] place-items-center rounded-full bg-[#B89768] px-1 text-[10px] font-medium text-white"
               >
                 {cartCount}
               </span>
@@ -440,7 +422,7 @@ function CartDrawer({
             </p>
             <h2
               id="cart-title"
-              className="mt-1 [font-family:var(--font-playfair),Georgia,serif] text-2xl text-[#111111]"
+              className="mt-1 [font-family:var(--font-cormorant),Georgia,serif] text-2xl text-[#111111]"
             >
               {step === "cart" ? "Tu selección" : "Datos de envío"}
             </h2>
@@ -663,7 +645,7 @@ function CartDrawer({
             </form>
           ) : items.length === 0 ? (
             <div className="flex h-full min-h-[240px] flex-col items-center justify-center text-center">
-              <p className="[font-family:var(--font-playfair),Georgia,serif] text-xl text-[#111111]">
+              <p className="[font-family:var(--font-cormorant),Georgia,serif] text-xl text-[#111111]">
                 Tu bolsa está vacía
               </p>
               <p className="mt-3 max-w-[220px] text-sm leading-relaxed text-[#111111]/55">
@@ -695,7 +677,7 @@ function CartDrawer({
 
                   <div className="flex min-w-0 flex-1 flex-col">
                     <div className="flex items-start justify-between gap-3">
-                      <h3 className="[font-family:var(--font-playfair),Georgia,serif] text-lg leading-snug text-[#111111]">
+                      <h3 className="[font-family:var(--font-cormorant),Georgia,serif] text-lg leading-snug text-[#111111]">
                         {item.name}
                       </h3>
                       <button
@@ -755,7 +737,7 @@ function CartDrawer({
                 Subtotal
               </p>
             </div>
-            <p className="[font-family:var(--font-playfair),Georgia,serif] text-2xl text-[#111111]">
+            <p className="[font-family:var(--font-cormorant),Georgia,serif] text-2xl text-[#111111]">
               {mxn.format(subtotal)} MXN
             </p>
           </div>
@@ -821,7 +803,6 @@ export default function Home() {
   const [cartItems, setCartItems] = useState<CartItem[]>([])
   const [products, setProducts] = useState<Producto[]>([])
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading")
-  const [filter, setFilter] = useState<Filter>("Todos")
   const [addedProductId, setAddedProductId] = useState<string | null>(null)
   const addedTimerRef = useRef<number | null>(null)
 
@@ -877,11 +858,6 @@ export default function Home() {
       }
     }
   }, [])
-
-  const visibleProducts = useMemo(
-    () => products.filter((product) => matchesFilter(product, filter)),
-    [products, filter],
-  )
 
   const cartCount = useMemo(
     () => cartItems.reduce((sum, item) => sum + item.quantity, 0),
@@ -945,166 +921,121 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-[#FAF8F6] text-[#111111]">
-      <div className="bg-[#111111] px-4 py-2.5 text-center text-[10px] font-medium uppercase tracking-[0.22em] text-white sm:text-[11px]">
-        Envío cortesía en compras desde $999 MXN · Alta cosmética cruelty-free
-      </div>
-
       <Navbar cartCount={cartCount} setIsCartOpen={setIsCartOpen} />
 
       <main>
         <section className="border-b border-[#111111]/10">
-          <div className="mx-auto grid max-w-[1200px] lg:grid-cols-2">
-            <div className="animate-fade-up flex flex-col justify-center px-6 py-16 sm:px-10 sm:py-24 lg:pr-16">
+          <div className="mx-auto grid min-h-[80vh] max-w-[1200px] items-center gap-12 px-6 py-16 lg:grid-cols-2 lg:py-24">
+            <div className="animate-fade-up">
               <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">
-                Colección Haute Beauté
+                COLECCIÓN INAUGURAL · ALTA PIGMENTACIÓN
               </p>
-              <h1 className="mt-6 max-w-xl [font-family:var(--font-playfair),Georgia,serif] text-4xl leading-[1.12] text-[#111111] sm:text-5xl lg:text-[3.35rem]">
-                El lujo del color en cada trazo: labiales, rostro y rituales de alta pigmentación
+              <h1 className="mt-6 max-w-xl [font-family:var(--font-cormorant),Georgia,serif] text-5xl leading-[1.05] text-[#111111] md:text-6xl">
+                El arte del color que permanece.
               </h1>
               <p className="mt-6 max-w-md text-[15px] leading-relaxed text-[#111111]/70">
-                Fórmulas editoriales con pigmentos puros, texturas sedosas y un acabado
-                que sostiene el gesto del día a la noche.
+                Fórmulas editoriales de pigmento puro y texturas sedosas, creadas para sostener
+                cada gesto del día a la noche con elegancia atemporal.
               </p>
               <div className="mt-10 flex flex-wrap gap-3">
                 <a
                   href="#coleccion"
-                  className="inline-flex items-center justify-center bg-[#111111] px-7 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-white transition-all duration-500 lux-ease hover:bg-[#8B1E24] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+                  className="inline-flex items-center justify-center bg-[#111111] px-7 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-white transition-all duration-500 lux-ease hover:bg-[#8B1E24]"
                 >
-                  Explorar Colección
+                  EXPLORAR COLECCIÓN
                 </a>
                 <a
-                  href="#coleccion"
-                  className="inline-flex items-center justify-center border border-[#111111] px-7 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-[#111111] transition-all duration-500 lux-ease hover:border-[#B89768] hover:text-[#B89768] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+                  href="/rastreo"
+                  className="inline-flex items-center justify-center border-b border-[#111111] px-2 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-[#111111] transition-all duration-500 lux-ease hover:border-[#B89768] hover:text-[#B89768]"
                 >
-                  Tonos Icónicos
+                  RASTREAR PEDIDO
                 </a>
               </div>
             </div>
 
-            <div className="relative min-h-[420px] overflow-hidden bg-[#111111] lg:min-h-[640px]">
+            <div className="relative mx-auto w-full max-w-md lg:max-w-none">
+              <div className="absolute -right-3 -top-3 h-full w-full border border-[#B89768]" aria-hidden="true" />
               <img
-                src="https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=1400&q=80"
-                alt="Composición editorial de labiales y maquillaje de lujo"
-                className="animate-soft-zoom absolute inset-0 h-full w-full object-cover"
+                src="https://images.unsplash.com/photo-1586495777744-4413f21062fa?auto=format&fit=crop&w=1000&q=85"
+                alt="Labiales de alta gama en composición editorial"
+                className="animate-soft-zoom relative aspect-[4/5] w-full object-cover"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#111111]/45 via-transparent to-transparent" />
-              <div className="absolute bottom-8 left-6 right-6 sm:left-auto sm:right-8 sm:max-w-xs">
-                <div className="border border-[#B89768]/60 bg-[#FAF8F6]/92 px-5 py-4 backdrop-blur-sm">
-                  <p className="text-[10px] uppercase tracking-[0.22em] text-[#8B1E24]">
-                    Firma Nómada
-                  </p>
-                  <p className="mt-2 [font-family:var(--font-playfair),Georgia,serif] text-lg leading-snug text-[#111111]">
-                    Fórmulas de Larga Duración · Acabado Satinado &amp; Mate
-                  </p>
-                </div>
+              <div className="absolute -bottom-6 left-4 right-4 border border-[#B89768]/40 bg-[#FAF8F6]/75 px-5 py-4 backdrop-blur-md sm:left-auto sm:max-w-xs">
+                <p className="[font-family:var(--font-cormorant),Georgia,serif] text-lg leading-snug text-[#111111]">
+                  Acabado Satinado &amp; Mate · Libre de Crueldad
+                </p>
               </div>
             </div>
           </div>
         </section>
 
-        <section id="coleccion" className="mx-auto max-w-[1200px] px-6 py-24 sm:py-32">
-          <Reveal className="flex flex-col gap-8 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">
-                Escaparate
-              </p>
-              <h2 className="mt-3 [font-family:var(--font-playfair),Georgia,serif] text-3xl text-[#111111] sm:text-4xl">
-                Piezas de alta cosmética
-              </h2>
-            </div>
+        <div className="overflow-hidden bg-[#111111] py-3.5" aria-label="Beneficios de la marca">
+          <div className="marquee-track flex w-max whitespace-nowrap text-[11px] uppercase tracking-[0.22em] text-[#FAF8F6]">
+            {[0, 1].map((n) => (
+              <span key={n} className="px-6" aria-hidden={n === 1}>
+                ENVÍO CORTESÍA EN COMPRAS DESDE $999 MXN &nbsp;✦&nbsp; ALTA COSMÉTICA CRUELTY-FREE &nbsp;✦&nbsp; PIGMENTOS DE LARGA DURACIÓN &nbsp;✦&nbsp; FORMULADO PARA TODO TONO DE PIEL &nbsp;✦&nbsp;
+              </span>
+            ))}
+          </div>
+        </div>
 
-            <div
-              role="tablist"
-              aria-label="Filtrar productos"
-              className="flex flex-wrap gap-x-6 gap-y-2 border-b border-[#111111]/10 pb-1"
-            >
-              {filters.map((item) => {
-                const isActive = filter === item
-                return (
-                  <button
-                    key={item}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => setFilter(item)}
-                    className={`pb-2 text-[11px] uppercase tracking-[0.22em] transition-all duration-500 lux-ease focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
-                      isActive
-                        ? "border-b border-[#8B1E24] text-[#111111]"
-                        : "text-[#111111]/45 hover:text-[#111111]"
-                    }`}
-                  >
-                    {item}
-                  </button>
-                )
-              })}
-            </div>
+        <section id="coleccion" className="mx-auto max-w-[1200px] px-6 py-24 sm:py-32">
+          <Reveal className="text-center">
+            <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">SELECCIÓN CURADA</p>
+            <h2 className="mt-3 [font-family:var(--font-cormorant),Georgia,serif] text-4xl text-[#111111] sm:text-5xl">
+              La Colección NÓMADA
+            </h2>
           </Reveal>
 
           {status === "loading" && (
-            <p className="mt-14 text-sm tracking-wide text-[#111111]/70">
-              Cargando colección…
-            </p>
+            <p className="mt-14 text-center text-sm tracking-wide text-[#111111]/70">Cargando colección…</p>
           )}
-
           {status === "error" && (
-            <p className="mt-14 text-sm tracking-wide text-[#8B1E24]">
-              No se pudieron cargar los productos.
-            </p>
+            <p className="mt-14 text-center text-sm tracking-wide text-[#8B1E24]">No se pudieron cargar los productos.</p>
           )}
-
           {status === "ready" && products.length === 0 && (
-            <p className="mt-14 text-sm tracking-wide text-[#111111]/70">
-              Todavía no hay productos en la tabla.
-            </p>
+            <p className="mt-14 text-center text-sm tracking-wide text-[#111111]/70">Todavía no hay productos en la tabla.</p>
           )}
 
-          {status === "ready" && products.length > 0 && visibleProducts.length === 0 && (
-            <p className="mt-14 text-sm tracking-wide text-[#111111]/70">
-              No hay piezas en esta categoría por ahora.
-            </p>
-          )}
-
-          {status === "ready" && visibleProducts.length > 0 && (
-            <ul className="mt-14 grid grid-cols-1 gap-x-7 gap-y-14 sm:grid-cols-2 lg:grid-cols-4">
-              {visibleProducts.map((product, index) => {
+          {status === "ready" && products.length > 0 && (
+            <ul className="mt-16 grid grid-cols-1 gap-x-8 gap-y-16 sm:grid-cols-2 lg:grid-cols-4">
+              {products.map((product, index) => {
                 const price = Number(product.Precio)
                 const id = productId(product)
                 const justAdded = addedProductId === id
                 return (
-                  <Reveal as="li" delay={(index % 4) * 90} key={`${product.Nombre}-${index}`} className="group flex flex-col transition-transform duration-500 lux-ease hover:-translate-y-1">
-                    <div className="relative overflow-hidden bg-[#ECE7E1]">
+                  <Reveal as="li" delay={(index % 4) * 90} key={`${product.Nombre}-${index}`} className="group flex flex-col">
+                    <div className="relative aspect-[3/4] overflow-hidden bg-[#ECE7E1]">
                       {product.imagen_url ? (
                         <img
                           src={product.imagen_url}
                           alt={product.Nombre}
-                          className="aspect-[4/5] w-full object-cover transition-transform duration-[900ms] lux-ease group-hover:scale-[1.04]"
+                          className="h-full w-full object-cover transition-transform duration-700 lux-ease group-hover:scale-105"
                         />
                       ) : (
-                        <div className="aspect-[4/5] w-full bg-[#E5DFD7]" />
+                        <div className="h-full w-full bg-[#E5DFD7]" />
                       )}
                     </div>
 
-                    <div className="mt-4 flex items-center gap-2" aria-label="Tonos disponibles">
+                    <div className="mt-5 flex items-center gap-2" aria-label="Tonos disponibles">
                       {toneSwatches.map((swatch) => (
                         <span
                           key={swatch.name}
                           title={swatch.name}
-                          className="size-3 rounded-full border border-[#111111]/15"
+                          className="size-3.5 rounded-full ring-1 ring-[#111111]/10"
                           style={{ backgroundColor: swatch.color }}
                         />
                       ))}
                     </div>
 
-                    <div className="mt-4">
-                      <h3 className="[font-family:var(--font-playfair),Georgia,serif] text-xl leading-snug text-[#111111]">
+                    <div className="mt-4 flex-1">
+                      <h3 className="[font-family:var(--font-cormorant),Georgia,serif] text-2xl leading-snug text-[#111111]">
                         {product.Nombre}
                       </h3>
                       {product.Beneficio && (
-                        <p className="mt-2 text-[13px] leading-relaxed text-[#111111]/60">
-                          {product.Beneficio}
-                        </p>
+                        <p className="mt-2 text-[13px] leading-relaxed text-[#8A8178]">{product.Beneficio}</p>
                       )}
-                      <p className="mt-3 text-[12px] uppercase tracking-[0.2em] text-[#111111]">
+                      <p className="mt-4 text-[12px] uppercase tracking-[0.2em] text-[#111111]">
                         {mxn.format(Number.isFinite(price) ? price : 0)} MXN
                       </p>
                     </div>
@@ -1113,13 +1044,11 @@ export default function Home() {
                       type="button"
                       onClick={() => addToCart(product)}
                       aria-live="polite"
-                      className={`mt-5 px-4 py-3 text-[11px] font-medium uppercase tracking-[0.22em] transition-all duration-500 lux-ease focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
-                        justAdded
-                          ? "bg-[#B89768] text-white"
-                          : "bg-[#111111] text-white hover:bg-[#8B1E24]"
+                      className={`mt-5 w-full px-4 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] transition-all duration-500 lux-ease ${
+                        justAdded ? "bg-[#B89768] text-white" : "bg-[#111111] text-white hover:bg-[#8B1E24]"
                       }`}
                     >
-                      {justAdded ? "AÑADIDO ✓" : "Añadir a la bolsa"}
+                      {justAdded ? "AÑADIDO ✓" : "AÑADIR A LA BOLSA"}
                     </button>
                   </Reveal>
                 )
@@ -1131,38 +1060,21 @@ export default function Home() {
         <section id="atelier" className="bg-[#111111] text-[#FAF8F6]">
           <Reveal className="mx-auto max-w-[1200px] px-6 py-24 sm:py-32">
             <div className="max-w-2xl">
-              <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">
-                El Atelier Nómada
-              </p>
-              <h2 className="mt-4 [font-family:var(--font-playfair),Georgia,serif] text-3xl leading-tight sm:text-4xl">
+              <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">El Atelier Nómada</p>
+              <h2 className="mt-4 [font-family:var(--font-cormorant),Georgia,serif] text-4xl leading-tight sm:text-5xl">
                 Cosmética pensada como un gesto de autor
               </h2>
-              <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-[#FAF8F6]/70">
-                Cada fórmula se calibra para pigmento, confort y luz. Un atelier donde
-                el color se comporta como lujo silencioso.
-              </p>
             </div>
 
-            <ul className="mt-14 grid gap-10 border-t border-[#FAF8F6]/15 pt-12 sm:grid-cols-3">
+            <ul className="mt-14 grid gap-10 border-t border-[#FAF8F6]/15 pt-12 md:grid-cols-3">
               {[
-                {
-                  title: "Pigmentos Puros",
-                  copy: "Concentración cromática intensa, sin perder suavidad sobre la piel.",
-                },
-                {
-                  title: "Texturas Sensoriales",
-                  copy: "Deslizamiento sedoso, acabados satinados y mates de larga vestibilidad.",
-                },
-                {
-                  title: "Empaques Recargables",
-                  copy: "Diseño editorial que se conserva y se recarga, temporada tras temporada.",
-                },
+                { n: "I.", title: "Pigmentos Puros", copy: "Concentración cromática intensa, sin perder suavidad sobre la piel." },
+                { n: "II.", title: "Texturas Sensoriales", copy: "Deslizamiento sedoso, acabados satinados y mates de larga vestibilidad." },
+                { n: "III.", title: "Ritual Consciente", copy: "Un momento propio cada día: belleza cruelty-free hecha con intención." },
               ].map((item) => (
-                <li key={item.title}>
-                  <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">
-                    Sello
-                  </p>
-                  <h3 className="mt-3 [font-family:var(--font-playfair),Georgia,serif] text-2xl text-[#FAF8F6]">{item.title}</h3>
+                <li key={item.n}>
+                  <p className="[font-family:var(--font-cormorant),Georgia,serif] text-4xl text-[#B89768]">{item.n}</p>
+                  <h3 className="mt-4 [font-family:var(--font-cormorant),Georgia,serif] text-2xl text-[#FAF8F6]">{item.title}</h3>
                   <p className="mt-3 text-sm leading-relaxed text-[#FAF8F6]/65">{item.copy}</p>
                 </li>
               ))}
@@ -1172,53 +1084,34 @@ export default function Home() {
       </main>
 
       <footer id="footer" className="border-t border-[#111111]/10 bg-[#FAF8F6]">
-        <div className="mx-auto grid max-w-[1200px] gap-12 px-6 py-16 sm:grid-cols-[1.4fr_1fr_1fr]">
+        <div className="mx-auto grid max-w-[1200px] gap-12 px-6 py-16 md:grid-cols-3">
           <div>
-            <p className="[font-family:var(--font-playfair),Georgia,serif] text-2xl tracking-[0.18em] text-[#111111] uppercase">
+            <p className="[font-family:var(--font-cormorant),Georgia,serif] text-3xl tracking-[0.18em] text-[#111111] uppercase">
               Nómada<span className="text-[#B89768]">.</span>
             </p>
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#111111]/65">
-              Alta cosmética para el gesto diario: labiales, rostro y rituales con
-              presencia editorial.
+              Alta cosmética y maquillaje editorial, cruelty-free y de pigmento puro.
             </p>
           </div>
-
           <div>
-            <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">Maison</p>
+            <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">Enlaces</p>
             <ul className="mt-4 space-y-3 text-sm text-[#111111]/70">
-              <li>
-                <a href="#coleccion" className="hover:text-[#111111]">
-                  Colección
-                </a>
-              </li>
-              <li>
-                <a href="#atelier" className="hover:text-[#111111]">
-                  Atelier
-                </a>
-              </li>
-              <li>
-                <a href="/rastreo" className="hover:text-[#111111]">
-                  Rastrear pedido
-                </a>
-              </li>
-              <li>
-                <a href="#" className="hover:text-[#111111]">
-                  Atención personalizada
-                </a>
-              </li>
+              <li><a href="#coleccion" className="hover:text-[#111111]">Colección</a></li>
+              <li><a href="#atelier" className="hover:text-[#111111]">Atelier</a></li>
+              <li><a href="/rastreo" className="hover:text-[#111111]">Rastrear pedido</a></li>
             </ul>
           </div>
-
           <div>
-            <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">Servicio</p>
-            <ul className="mt-4 space-y-3 text-sm text-[#111111]/70">
-              <li>Envíos a todo México</li>
-              <li>Devoluciones en 15 días</li>
-              <li>hola@nomada.beauty</li>
-            </ul>
+            <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">Pago seguro</p>
+            <p className="mt-4 text-sm leading-relaxed text-[#111111]/70">
+              Pagos cifrados procesados por{" "}
+              <span className="font-semibold tracking-wide text-[#111111]">stripe</span>.
+            </p>
+            <p className="mt-3 inline-flex items-center gap-2 border border-[#111111]/15 px-3 py-1.5 text-[10px] uppercase tracking-[0.2em] text-[#111111]/70">
+              🔒 Pago seguro · Stripe
+            </p>
           </div>
         </div>
-
         <div className="border-t border-[#111111]/10 px-6 py-5 text-center text-[10px] uppercase tracking-[0.22em] text-[#111111]/45">
           © 2026 Nómada. · Alta cosmética cruelty-free
         </div>
@@ -1237,7 +1130,7 @@ export default function Home() {
             </p>
             <h2
               id="success-title"
-              className="mt-4 [font-family:var(--font-playfair),Georgia,serif] text-3xl leading-tight text-[#111111]"
+              className="mt-4 [font-family:var(--font-cormorant),Georgia,serif] text-3xl leading-tight text-[#111111]"
             >
               Gracias por elegir Nómada<span className="text-[#B89768]">.</span>
             </h2>
@@ -1246,7 +1139,7 @@ export default function Home() {
             </p>
             {pedidoId && (
               <div className="mt-6 flex items-center justify-center gap-3 border-y border-[#111111]/10 py-4">
-                <p className="[font-family:var(--font-playfair),Georgia,serif] text-xl text-[#111111]">
+                <p className="[font-family:var(--font-cormorant),Georgia,serif] text-xl text-[#111111]">
                   Pedido #{pedidoId}
                 </p>
                 <button
