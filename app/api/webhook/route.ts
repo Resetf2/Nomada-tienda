@@ -22,11 +22,10 @@ function getStripe() {
   return new Stripe(secretKey)
 }
 
-/** Solo digitos; 10 -> 521+10; si ya es 521 + 13 digitos, se deja. */
+/** Solo digitos; 10 -> 52+10 (12 digitos). */
 function formatMexicoWhatsApp(raw: string) {
   const digits = raw.replace(/\D/g, "")
-  if (digits.length === 10) return `521${digits}`
-  if (digits.length === 13 && digits.startsWith("521")) return digits
+  if (digits.length === 10) return `52${digits}`
   return digits
 }
 
