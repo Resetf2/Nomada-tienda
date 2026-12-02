@@ -127,10 +127,10 @@ export async function POST(request: Request) {
 
   try {
     const rawPhone =
-      metadata.cliente_telefono ||
       (typeof pedido?.cliente_telefono === "string"
         ? pedido.cliente_telefono
         : "") ||
+      metadata.cliente_telefono ||
       ""
 
     const telefonoFinal = formatMexicoWhatsApp(rawPhone)
