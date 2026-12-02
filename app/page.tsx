@@ -23,6 +23,7 @@ type Producto = {
   Precio: number | string
   imagen_url: string | null
   Stock: number | null
+  categoria: string | null
 }
 
 type CartItem = {
@@ -795,14 +796,26 @@ function mapProducto(row: Record<string, unknown>): Producto {
     Precio: row.Precio as number | string,
     imagen_url: row.imagen_url == null ? null : String(row.imagen_url),
     Stock: stockValue != null && Number.isFinite(stockValue) ? stockValue : null,
+    categoria: row.categoria == null ? null : String(row.categoria),
   }
 }
+
+const CATEGORIAS = [
+  { name: "Todos", bg: "#FAF8F6", accent: "#B89768" },
+  { name: "Maquillaje", bg: "#F8F3ED", accent: "#C9A25F" },
+  { name: "Labiales", bg: "#FAF3F4", accent: "#B5545C" },
+  { name: "Skincare", bg: "#F4F7F5", accent: "#7FA391" },
+] as const
+
+const normCat = (v: string | null) =>
+  (v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase()
 
 export default function Home() {
   const [isCartOpen, setIsCartOpen] = useState(false)
   const [cartItems, setCartItems] = useState<CartItem[]>([])
   const [products, setProducts] = useState<Producto[]>([])
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading")
+  const [categoria, setCategoria] = useState<string>("Todos")
   const [addedProductId, setAddedProductId] = useState<string | null>(null)
   const addedTimerRef = useRef<number | null>(null)
 
@@ -838,7 +851,7 @@ export default function Home() {
 
     supabase
       .from("productos")
-      .select("id, Nombre, Beneficio, Precio, imagen_url, Stock")
+      .select("id, Nombre, Beneficio, Precio, imagen_url, Stock, categoria")
       .then(({ data, error }) => {
         if (cancelled) return
         if (error) {
@@ -858,6 +871,15 @@ export default function Home() {
       }
     }
   }, [])
+
+  const activeCat = CATEGORIAS.find((c) => c.name === categoria) ?? CATEGORIAS[0]
+  const visibleProducts = useMemo(
+    () =>
+      categoria === "Todos"
+        ? products
+        : products.filter((p) => normCat(p.categoria) === normCat(categoria)),
+    [products, categoria],
+  )
 
   const cartCount = useMemo(
     () => cartItems.reduce((sum, item) => sum + item.quantity, 0),
@@ -920,7 +942,10 @@ export default function Home() {
   }, [])
 
   return (
-    <div className="min-h-screen bg-[#FAF8F6] text-[#111111]">
+    <div
+      className="min-h-screen text-[#111111] transition-colors duration-1000 ease-out"
+      style={{ backgroundColor: activeCat.bg }}
+    >
       <Navbar cartCount={cartCount} setIsCartOpen={setIsCartOpen} />
 
       <main>
@@ -987,6 +1012,29 @@ export default function Home() {
             </h2>
           </Reveal>
 
+          <nav aria-label="Categoría" className="mt-12 flex flex-col items-center gap-4">
+            <span className="text-[11px] uppercase tracking-[0.22em] text-[#111111]/50">Categoría</span>
+            <div className="flex flex-wrap justify-center gap-x-8 gap-y-3">
+              {CATEGORIAS.map((c) => {
+                const active = c.name === categoria
+                return (
+                  <button
+                    key={c.name}
+                    type="button"
+                    onClick={() => setCategoria(c.name)}
+                    aria-pressed={active}
+                    className={`border-b pb-1 text-[12px] uppercase tracking-[0.22em] transition-all duration-500 lux-ease ${
+                      active ? "text-[#111111]" : "border-transparent text-[#111111]/50 hover:text-[#111111]"
+                    }`}
+                    style={active ? { borderColor: c.accent } : undefined}
+                  >
+                    {c.name}
+                  </button>
+                )
+              })}
+            </div>
+          </nav>
+
           {status === "loading" && (
             <p className="mt-14 text-center text-sm tracking-wide text-[#111111]/70">Cargando colección…</p>
           )}
@@ -997,14 +1045,24 @@ export default function Home() {
             <p className="mt-14 text-center text-sm tracking-wide text-[#111111]/70">Todavía no hay productos en la tabla.</p>
           )}
 
-          {status === "ready" && products.length > 0 && (
+          {status === "ready" && products.length > 0 && visibleProducts.length === 0 && (
+            <p className="mt-14 text-center text-sm tracking-wide text-[#111111]/70">Pronto habrá productos en esta categoría.</p>
+          )}
+
+          {status === "ready" && visibleProducts.length > 0 && (
             <ul className="mt-16 grid grid-cols-1 gap-x-8 gap-y-16 sm:grid-cols-2 lg:grid-cols-4">
-              {products.map((product, index) => {
+              {visibleProducts.map((product, index) => {
                 const price = Number(product.Precio)
                 const id = productId(product)
                 const justAdded = addedProductId === id
                 return (
                   <Reveal as="li" delay={(index % 4) * 90} key={`${product.Nombre}-${index}`} className="group flex flex-col">
+                    <div className="relative">
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -inset-4 opacity-0 blur-3xl transition-opacity duration-700 group-hover:opacity-[0.07]"
+                      style={{ backgroundColor: activeCat.accent }}
+                    />
                     <div className="relative aspect-[3/4] overflow-hidden bg-[#ECE7E1]">
                       {product.imagen_url ? (
                         <img
@@ -1015,6 +1073,7 @@ export default function Home() {
                       ) : (
                         <div className="h-full w-full bg-[#E5DFD7]" />
                       )}
+                    </div>
                     </div>
 
                     <div className="mt-5 flex items-center gap-2" aria-label="Tonos disponibles">
