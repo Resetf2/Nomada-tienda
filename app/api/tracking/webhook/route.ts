@@ -47,21 +47,51 @@ function safeEqual(a: string, b: string) {
   return x.length === y.length && timingSafeEqual(x, y)
 }
 
-function whatsappNumber(raw: string) {
-  const d = raw.replace(/\D/g, "")
-  return d.length === 10 ? `52${d}` : d
+const ESTADO_LEGIBLE: Record<string, string> = {
+  pagado: "Pedido pagado",
+  preparacion: "En preparación",
+  en_preparacion: "En preparación",
+  en_transito: "En camino",
+  entregado: "Entregado",
 }
 
-async function sendWhatsApp(to: string, body: string) {
+/** Texto UTF-8 limpio: NFC, sin controles/saltos (Meta rechaza \n y \t en parámetros). */
+function limpio(v: unknown, max = 300) {
+  return String(v ?? "")
+    .normalize("NFC")
+    .replace(/[\u0000-\u001F\u007F�]/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim()
+    .slice(0, max)
+}
+
+function whatsappNumber(raw: string) {
+  const d = raw.replace(/\D/g, "").slice(-10)
+  return d.length === 10 ? `52${d}` : ""
+}
+
+async function sendWhatsAppTemplate(to: string, params: string[]) {
   const token = process.env.WHATSAPP_TOKEN
   const phoneId = process.env.WHATSAPP_PHONE_ID
   if (!token || !phoneId || token.startsWith("PEGA_AQUI") || !to) return
-  const res = await fetch(`https://graph.facebook.com/v22.0/${phoneId}/messages`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ messaging_product: "whatsapp", to, type: "text", text: { body } }),
+  const send = (template: Record<string, unknown>) =>
+    fetch(`https://graph.facebook.com/v22.0/${phoneId}/messages`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json; charset=utf-8" },
+      body: JSON.stringify({ messaging_product: "whatsapp", to, type: "template", template }),
+    })
+
+  let res = await send({
+    name: "actualizacion_envio",
+    language: { code: "es_MX" },
+    components: [{ type: "body", parameters: params.map((text) => ({ type: "text", text })) }],
   })
-  if (!res.ok) throw new Error(`WhatsApp API ${res.status}: ${await res.text()}`)
+  if (!res.ok) {
+    console.log("META_TRACKING_RESULT:", res.status, await res.text())
+    // Plantilla aún no aprobada: fallback a hello_world.
+    res = await send({ name: "hello_world", language: { code: "en_US" } })
+  }
+  console.log("META_TRACKING_RESULT:", res.status, await res.text())
 }
 
 export async function POST(request: Request) {
@@ -126,14 +156,16 @@ export async function POST(request: Request) {
   }
 
   try {
-    const guia = (update.numero_guia ?? pedido.numero_guia) as string | null
-    const paq = (update.paqueteria ?? pedido.paqueteria) as string | null
-    const link = (update.url_rastreo ?? pedido.url_rastreo) as string | null
-    const text =
-      `Nómada · Pedido #${pedido.id}\nHola ${pedido.cliente_nombre ?? ""}, ${descripcion}` +
-      (guia ? `\nGuía${paq ? ` ${paq}` : ""}: ${guia}` : "") +
-      (link ? `\nRastreo: ${link}` : "")
-    await sendWhatsApp(whatsappNumber(String(pedido.cliente_telefono ?? "")), text)
+    const estadoLegible = limpio(
+      ESTADO_LEGIBLE[estado?.db ?? ""] ?? estado?.msg ?? "Actualización de envío",
+      60,
+    )
+    await sendWhatsAppTemplate(whatsappNumber(String(pedido.cliente_telefono ?? "")), [
+      String(pedido.id),
+      estadoLegible,
+      limpio(body.evento_descripcion) || "Tu paquete avanzó en su ruta",
+      "https://nomada-tienda.vercel.app/rastreo?pedido=" + pedido.id,
+    ])
   } catch (error) {
     console.error("WhatsApp no bloqueó el tracking webhook:", error)
   }

@@ -38,7 +38,9 @@ const labelClass = "text-[10px] uppercase tracking-[0.25em] text-[#B89768]"
 
 export default function RastreoPage() {
   const [id, setId] = useState("")
+  const [metodo, setMetodo] = useState<"email" | "telefono">("email")
   const [email, setEmail] = useState("")
+  const [telefono, setTelefono] = useState("")
   const [pedido, setPedido] = useState<Pedido | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -89,7 +91,11 @@ export default function RastreoPage() {
       const res = await fetch("/api/rastreo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: id.trim(), email: email.trim() }),
+        body: JSON.stringify(
+          metodo === "email"
+            ? { id: id.trim(), metodo, email: email.trim() }
+            : { id: id.trim(), metodo, telefono: telefono.replace(/\D/g, "") },
+        ),
       })
       const data = (await res.json()) as { pedido?: Pedido; error?: string }
       if (!res.ok || !data.pedido) throw new Error(data.error || "No se pudo consultar.")
@@ -152,17 +158,59 @@ export default function RastreoPage() {
             <span className={labelClass}>Número de pedido</span>
             <input required value={id} onChange={(e) => setId(e.target.value)} className={inputClass} />
           </label>
-          <label className="block">
-            <span className={labelClass}>Correo electrónico</span>
-            <input
-              required
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className={inputClass}
-              autoComplete="email"
-            />
-          </label>
+          <div>
+            <div role="tablist" aria-label="Verificar con" className="flex gap-6 border-b border-[#111111]/10">
+              {(
+                [
+                  ["email", "Correo electrónico"],
+                  ["telefono", "Número de celular"],
+                ] as const
+              ).map(([valor, texto]) => (
+                <button
+                  key={valor}
+                  type="button"
+                  role="tab"
+                  aria-selected={metodo === valor}
+                  onClick={() => setMetodo(valor)}
+                  className={`-mb-px cursor-pointer border-b pb-2 text-[10px] uppercase tracking-[0.25em] transition-colors ${
+                    metodo === valor
+                      ? "border-[#B89768] text-[#111111]"
+                      : "border-transparent text-[#111111]/45 hover:text-[#111111]"
+                  }`}
+                >
+                  {texto}
+                </button>
+              ))}
+            </div>
+            {metodo === "email" ? (
+              <label className="mt-4 block">
+                <span className={labelClass}>Correo electrónico</span>
+                <input
+                  required
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className={inputClass}
+                  autoComplete="email"
+                />
+              </label>
+            ) : (
+              <label className="mt-4 block">
+                <span className={labelClass}>Celular (10 dígitos)</span>
+                <input
+                  required
+                  type="tel"
+                  inputMode="numeric"
+                  pattern="\d{10}"
+                  maxLength={10}
+                  value={telefono}
+                  onChange={(e) => setTelefono(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                  className={inputClass}
+                  autoComplete="tel-national"
+                />
+              </label>
+            )}
+          </div>
           {error && (
             <p role="alert" className="border border-[#8B1E24]/30 bg-[#8B1E24]/5 px-3 py-3 text-sm text-[#8B1E24]">
               {error}
