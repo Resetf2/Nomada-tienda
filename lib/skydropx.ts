@@ -1,6 +1,13 @@
 const BASE = "https://pro.skydropx.com/api/v1"
 
-const PAQUETE = { weight: 0.5, length: 20, width: 15, height: 10 }
+// API v1: weight mínimo 1 (kg), dimensiones enteras (cm)
+const PAQUETE = { weight: 1, length: 20, width: 15, height: 10 }
+// Carta porte SAT y tipo de empaque (4G = caja de cartón); configurables por env
+const CARTA_PORTE = process.env.SKYDROPX_CARTA_PORTE ?? "53131600"
+const TIPO_PAQUETE = process.env.SKYDROPX_TIPO_PAQUETE ?? "4G"
+
+const log = (etapa: string, data: unknown) =>
+  console.log("SKYDROPX_RESPUESTA:", etapa, JSON.stringify(data, null, 2))
 
 export type PedidoEnvio = {
   cliente_nombre?: string | null
@@ -32,6 +39,7 @@ export async function obtenerTokenSkydropx(): Promise<string> {
   })
   const data = (await res.json().catch(() => ({}))) as Json
   if (!res.ok || typeof data.access_token !== "string") {
+    log(`ERROR oauth ${res.status}`, data)
     throw new Error(`Skydropx OAuth ${res.status}: ${JSON.stringify(data)}`)
   }
   return data.access_token
@@ -47,7 +55,11 @@ async function api(token: string, path: string, init?: RequestInit): Promise<Jso
     },
   })
   const data = (await res.json().catch(() => ({}))) as Json
-  if (!res.ok) throw new Error(`Skydropx ${path} ${res.status}: ${JSON.stringify(data)}`)
+  if (!res.ok) {
+    log(`ERROR ${init?.method ?? "GET"} ${path} ${res.status}`, { request: init?.body, response: data })
+    throw new Error(`Skydropx ${path} ${res.status}: ${JSON.stringify(data)}`)
+  }
+  log(`OK ${init?.method ?? "GET"} ${path} ${res.status}`, data)
   return data
 }
 
@@ -69,14 +81,14 @@ function telefono10(raw: string | null | undefined) {
 
 function origen() {
   return {
-    country_code: "mx",
+    country_code: "MX",
     postal_code: process.env.ORIGEN_CP ?? "",
     area_level1: process.env.ORIGEN_ESTADO ?? "",
     area_level2: process.env.ORIGEN_CIUDAD ?? "",
     area_level3: process.env.ORIGEN_COLONIA ?? "",
-    street1: process.env.ORIGEN_CALLE ?? "",
-    name: process.env.ORIGEN_NOMBRE ?? "NÓMADA",
-    company: process.env.ORIGEN_NOMBRE ?? "NÓMADA",
+    street1: (process.env.ORIGEN_CALLE ?? "").slice(0, 45),
+    name: (process.env.ORIGEN_NOMBRE ?? "NÓMADA").slice(0, 30),
+    company: (process.env.ORIGEN_NOMBRE ?? "NÓMADA").slice(0, 60),
     phone: telefono10(process.env.ORIGEN_TELEFONO),
     email: process.env.ORIGEN_EMAIL ?? "",
     reference: "Remitente",
@@ -92,17 +104,17 @@ export async function crearGuiaSkydropx(pedido: PedidoEnvio): Promise<GuiaSkydro
   const token = await obtenerTokenSkydropx()
   const from = origen()
   const to = {
-    country_code: "mx",
+    country_code: "MX",
     postal_code: d.cp,
     area_level1: d.estado,
     area_level2: d.municipio,
     area_level3: d.colonia,
-    street1: d.calle,
-    name: pedido.cliente_nombre ?? "Cliente",
-    company: pedido.cliente_nombre ?? "Cliente",
+    street1: d.calle.slice(0, 45),
+    name: (pedido.cliente_nombre ?? "Cliente").slice(0, 30),
+    company: (pedido.cliente_nombre ?? "Cliente").slice(0, 60),
     phone: telefono10(pedido.cliente_telefono),
     email: pedido.cliente_email ?? "",
-    reference: d.referencia || "Sin referencia",
+    reference: (d.referencia || "Sin referencia").slice(0, 40),
   }
 
   // 1) Cotizar
@@ -116,7 +128,7 @@ export async function crearGuiaSkydropx(pedido: PedidoEnvio): Promise<GuiaSkydro
   let cot = await api(token, "/quotations", {
     method: "POST",
     body: JSON.stringify({
-      quotation: { address_from: pick(from), address_to: pick(to), parcel: PAQUETE },
+      quotation: { address_from: pick(from), address_to: pick(to), parcels: [PAQUETE] },
     }),
   })
   const cotId = String(cot.id ?? "")
@@ -132,26 +144,42 @@ export async function crearGuiaSkydropx(pedido: PedidoEnvio): Promise<GuiaSkydro
   const ship = await api(token, "/shipments", {
     method: "POST",
     body: JSON.stringify({
-      shipment: { rate_id: rate.id, address_from: from, address_to: to },
+      shipment: {
+        rate_id: rate.id,
+        address_from: { ...from, reference: from.reference.slice(0, 30) },
+        address_to: to,
+        packages: [
+          { package_number: "1", package_protected: false, consignment_note: CARTA_PORTE, package_type: TIPO_PAQUETE },
+        ],
+      },
     }),
   })
   const shipId = String((ship.data as Json | undefined)?.id ?? ship.id ?? "")
+  if (!shipId) throw new Error(`Skydropx no devolvió id de envío: ${JSON.stringify(ship)}`)
 
   // 3) Esperar guía (la generación es asíncrona)
   let detalle = ship
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 10; i++) {
     const pkg = extraerPaquete(detalle)
     if (pkg?.tracking_number) {
-      return {
+      const guia = {
         paqueteria: String(pkg.carrier ?? rate.provider_name ?? "Skydropx"),
         numero_guia: String(pkg.tracking_number),
         url_rastreo: (pkg.tracking_url_provider as string) ?? null,
         url_etiqueta_pdf: (pkg.label_url as string) ?? null,
       }
+      log("GUIA_GENERADA", guia)
+      return guia
+    }
+    const attrs = ((detalle.data as Json | undefined)?.attributes as Json | undefined) ?? {}
+    if (attrs.workflow_status === "failed" || attrs.error_detail) {
+      log("ERROR envío fallido", attrs)
+      throw new Error(`Skydropx envío ${shipId} falló: ${JSON.stringify(attrs.error_detail ?? attrs)}`)
     }
     await sleep(1500)
     detalle = await api(token, `/shipments/${shipId}`)
   }
+  log("ERROR sin guía tras esperar", detalle)
   throw new Error(`Skydropx no devolvió guía para el envío ${shipId}.`)
 }
 
@@ -159,7 +187,8 @@ function extraerPaquete(res: Json): Json | null {
   const included = (res.included as Json[] | undefined) ?? []
   const pkg = included.find((x) => x.type === "package")
   const attrs = (pkg?.attributes as Json | undefined) ?? null
-  if (!attrs) return null
   const shipAttrs = ((res.data as Json | undefined)?.attributes as Json | undefined) ?? {}
-  return { ...attrs, carrier: shipAttrs.carrier_name ?? attrs.carrier_name }
+  const tracking = attrs?.tracking_number ?? shipAttrs.master_tracking_number
+  if (!tracking) return null
+  return { ...(attrs ?? {}), tracking_number: tracking, carrier: shipAttrs.carrier_name }
 }
