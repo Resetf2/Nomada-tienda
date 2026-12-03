@@ -21,6 +21,7 @@ function etapaActual(estado: string) {
     case "pagado":
       return 1
     case "preparacion":
+    case "en_preparacion":
       return 2
     case "en_transito":
       return 3

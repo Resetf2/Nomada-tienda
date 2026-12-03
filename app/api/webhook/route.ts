@@ -1,5 +1,6 @@
 ﻿import { createClient } from "@supabase/supabase-js"
 import Stripe from "stripe"
+import { crearGuiaSkydropx } from "@/lib/skydropx"
 
 function getSupabase() {
   const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""
@@ -113,7 +114,7 @@ export async function POST(request: Request) {
     .from("pedidos")
     .update({ estado: "pagado" })
     .eq("id", pedidoId)
-    .select("cliente_telefono")
+    .select("cliente_nombre, cliente_email, cliente_telefono, direccion_envio, numero_guia, historial_envio")
     .single()
 
   if (updateError) {
@@ -141,6 +142,34 @@ export async function POST(request: Request) {
     }
   } catch (whatsappError) {
     console.error("WhatsApp no bloqueo el webhook:", whatsappError)
+  }
+
+  // Evita guias duplicadas si Stripe reenvia el evento.
+  if (pedido && !pedido.numero_guia) {
+    try {
+      const guia = await crearGuiaSkydropx(pedido)
+      const historial = Array.isArray(pedido.historial_envio) ? pedido.historial_envio : []
+      const { error } = await supabase
+        .from("pedidos")
+        .update({
+          paqueteria: guia.paqueteria,
+          numero_guia: guia.numero_guia,
+          url_rastreo: guia.url_rastreo,
+          estado: "en_preparacion",
+          historial_envio: [
+            ...historial,
+            {
+              fecha: new Date().toISOString(),
+              estado: "en_preparacion",
+              descripcion: `Guía ${guia.paqueteria} ${guia.numero_guia} generada.`,
+            },
+          ],
+        })
+        .eq("id", pedidoId)
+      if (error) throw error
+    } catch (err) {
+      console.error("SKYDROPX_ERROR:", err)
+    }
   }
 
   return Response.json({ received: true })

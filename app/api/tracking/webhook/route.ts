@@ -17,6 +17,28 @@ const ESTADOS: Record<string, { db: string; msg: string }> = {
   en_transito: { db: "en_transito", msg: "Tu pedido va en camino." },
   en_camino: { db: "en_transito", msg: "Tu pedido va en camino." },
   entregado: { db: "entregado", msg: "Tu pedido fue entregado. ¡Disfrútalo!" },
+  // Estados de Skydropx
+  created: { db: "en_preparacion", msg: "Tu guía fue generada." },
+  picked_up: { db: "en_transito", msg: "La paquetería recogió tu pedido." },
+  in_transit: { db: "en_transito", msg: "Tu pedido va en camino." },
+  last_mile: { db: "en_transito", msg: "Tu pedido está en ruta de entrega." },
+  delivered: { db: "entregado", msg: "Tu pedido fue entregado. ¡Disfrútalo!" },
+  exception: { db: "en_transito", msg: "Hubo una incidencia con tu envío; la estamos revisando." },
+}
+
+/** Normaliza payload propio o de Skydropx ({ data: { attributes } } / { tracking_number, status }). */
+function normalizar(raw: Record<string, unknown>): Body {
+  const data = (raw.data as Record<string, unknown> | undefined) ?? undefined
+  const a = { ...raw, ...((data?.attributes as Record<string, unknown>) ?? data ?? {}) }
+  const str = (v: unknown) => (v == null || v === "" ? undefined : String(v))
+  return {
+    pedido_id: str(a.pedido_id),
+    estado: str(a.estado ?? a.status),
+    paqueteria: str(a.paqueteria ?? a.carrier_name ?? a.carrier),
+    numero_guia: str(a.numero_guia ?? a.tracking_number),
+    url_rastreo: str(a.url_rastreo ?? a.tracking_url_provider ?? a.tracking_url),
+    evento_descripcion: str(a.evento_descripcion ?? a.description ?? a.status_description),
+  }
 }
 
 function safeEqual(a: string, b: string) {
@@ -51,26 +73,27 @@ export async function POST(request: Request) {
     return Response.json({ error: "No autorizado." }, { status: 401 })
   }
 
-  const body = (await request.json().catch(() => null)) as Body | null
-  if (!body?.pedido_id) {
-    return Response.json({ error: "Falta pedido_id." }, { status: 400 })
+  const raw = (await request.json().catch(() => null)) as Record<string, unknown> | null
+  const body = raw ? normalizar(raw) : null
+  if (!body?.pedido_id && !body?.numero_guia) {
+    return Response.json({ error: "Falta numero_guia o pedido_id." }, { status: 400 })
   }
 
   const estado = body.estado ? ESTADOS[body.estado.toLowerCase().trim()] : undefined
-  if (body.estado && !estado) {
-    return Response.json({ error: "Estado no válido." }, { status: 400 })
-  }
+  // Estado desconocido: se registra en historial sin cambiar `estado`.
 
   const url = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/rest\/v1\/?$/, "")
   const key =
     process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? ""
   const supabase = createClient(url, key)
 
-  const { data: pedido, error: readError } = await supabase
+  const query = supabase
     .from("pedidos")
     .select("id, cliente_nombre, cliente_telefono, historial_envio, paqueteria, numero_guia, url_rastreo")
-    .eq("id", body.pedido_id)
-    .maybeSingle()
+  const { data: pedido, error: readError } = await (body.numero_guia
+    ? query.eq("numero_guia", body.numero_guia)
+    : query.eq("id", body.pedido_id!)
+  ).maybeSingle()
   if (readError || !pedido) {
     return Response.json({ error: "Pedido no encontrado." }, { status: 404 })
   }
