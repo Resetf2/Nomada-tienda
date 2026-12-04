@@ -934,8 +934,8 @@ function ProductDetail({
 
           <div className="mt-10">
             <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">Beneficios</p>
-            <p className="mt-3 text-[15px] leading-relaxed text-[#111111]/75">
-              {product.Beneficio || "Fórmula editorial de pigmento puro y textura sedosa."}
+            <p className="mt-3 whitespace-pre-line text-[15px] leading-relaxed text-[#111111]/75">
+              {(product.Beneficio || "Fórmula editorial de pigmento puro y textura sedosa.").replaceAll("|", "\n")}
             </p>
           </div>
 
