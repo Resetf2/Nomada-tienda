@@ -24,6 +24,9 @@ type Producto = {
   imagen_url: string | null
   Stock: number | null
   categoria: string | null
+  orden: number | null
+  galeria_imagenes: string[]
+  tipo_piel: string | null
 }
 
 type CartItem = {
@@ -39,12 +42,6 @@ const mxn = new Intl.NumberFormat("es-MX", {
   currency: "MXN",
   maximumFractionDigits: 0,
 })
-
-const toneSwatches = [
-  { name: "Carmín", color: "#8B1E24" },
-  { name: "Terracota rosado", color: "#C47D6E" },
-  { name: "Nude rosa", color: "#D8A499" },
-]
 
 function productId(product: Producto) {
   if (product.id) return product.id
@@ -787,8 +784,31 @@ function CartDrawer({
   )
 }
 
+function parseGallery(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.map((item) => String(item).trim()).filter(Boolean)
+  }
+  if (typeof value === "string" && value.trim()) {
+    try {
+      const parsed = JSON.parse(value) as unknown
+      if (Array.isArray(parsed)) {
+        return parsed.map((item) => String(item).trim()).filter(Boolean)
+      }
+    } catch {
+      return [value.trim()]
+    }
+  }
+  return []
+}
+
+function galleryOf(product: Producto) {
+  if (product.galeria_imagenes.length > 0) return product.galeria_imagenes
+  return product.imagen_url ? [product.imagen_url] : []
+}
+
 function mapProducto(row: Record<string, unknown>): Producto {
   const stockValue = row.Stock == null ? null : Number(row.Stock)
+  const ordenValue = row.orden == null ? null : Number(row.orden)
   return {
     id: String(row.id ?? ""),
     Nombre: String(row.Nombre ?? ""),
@@ -797,6 +817,9 @@ function mapProducto(row: Record<string, unknown>): Producto {
     imagen_url: row.imagen_url == null ? null : String(row.imagen_url),
     Stock: stockValue != null && Number.isFinite(stockValue) ? stockValue : null,
     categoria: row.categoria == null ? null : String(row.categoria),
+    orden: ordenValue != null && Number.isFinite(ordenValue) ? ordenValue : null,
+    galeria_imagenes: parseGallery(row.galeria_imagenes),
+    tipo_piel: row.tipo_piel == null ? null : String(row.tipo_piel),
   }
 }
 
@@ -810,12 +833,202 @@ const CATEGORIAS = [
 const normCat = (v: string | null) =>
   (v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase()
 
+function ProductDetail({
+  product,
+  products,
+  added,
+  onBack,
+  onOpen,
+  onAdd,
+}: {
+  product: Producto
+  products: Producto[]
+  added: boolean
+  onBack: () => void
+  onOpen: (product: Producto) => void
+  onAdd: (product: Producto) => void
+}) {
+  const images = galleryOf(product)
+  const [index, setIndex] = useState(0)
+  const price = Number(product.Precio)
+
+  useEffect(() => {
+    setIndex(0)
+  }, [product])
+
+  const siblings = products.filter(
+    (item) =>
+      productId(item) !== productId(product) &&
+      normCat(item.categoria) === normCat(product.categoria),
+  )
+  const ritual = siblings.slice(0, 3)
+  const related = siblings.slice(3, 8)
+  const current = images[index] ?? null
+
+  return (
+    <div className="mt-12">
+      <button
+        type="button"
+        onClick={onBack}
+        className="text-[12px] uppercase tracking-[0.22em] text-[#111111]/70 transition-all duration-500 lux-ease hover:text-[#111111]"
+      >
+        ← Volver a la colección
+      </button>
+
+      <div className="mt-8 grid items-start gap-10 lg:grid-cols-2 lg:gap-16">
+        <div>
+          <div className="relative aspect-[3/4] overflow-hidden bg-[#ECE7E1]">
+            {current ? (
+              <img src={current} alt={product.Nombre} className="h-full w-full object-cover" />
+            ) : (
+              <div className="h-full w-full bg-[#E5DFD7]" />
+            )}
+            {images.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Foto anterior"
+                  onClick={() => setIndex((i) => (i - 1 + images.length) % images.length)}
+                  className="absolute left-3 top-1/2 grid size-10 -translate-y-1/2 place-items-center bg-[#FAF8F6]/90 text-[#111111]"
+                >
+                  ←
+                </button>
+                <button
+                  type="button"
+                  aria-label="Foto siguiente"
+                  onClick={() => setIndex((i) => (i + 1) % images.length)}
+                  className="absolute right-3 top-1/2 grid size-10 -translate-y-1/2 place-items-center bg-[#FAF8F6]/90 text-[#111111]"
+                >
+                  →
+                </button>
+              </>
+            )}
+          </div>
+          {images.length > 1 && (
+            <div className="mt-4 flex gap-3 overflow-x-auto">
+              {images.map((src, i) => (
+                <button
+                  key={`${src}-${i}`}
+                  type="button"
+                  aria-label={`Miniatura ${i + 1}`}
+                  onClick={() => setIndex(i)}
+                  className={`size-16 shrink-0 overflow-hidden border ${i === index ? "border-[#111111]" : "border-transparent"}`}
+                >
+                  <img src={src} alt="" className="h-full w-full object-cover" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div>
+          {product.categoria && (
+            <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">{product.categoria}</p>
+          )}
+          <h2 className="mt-3 [font-family:var(--font-cormorant),Georgia,serif] text-4xl leading-tight text-[#111111] sm:text-5xl">
+            {product.Nombre}
+          </h2>
+          <p className="mt-5 text-[13px] uppercase tracking-[0.2em] text-[#111111]">
+            {mxn.format(Number.isFinite(price) ? price : 0)} MXN
+          </p>
+
+          <div className="mt-10">
+            <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">Beneficios</p>
+            <p className="mt-3 text-[15px] leading-relaxed text-[#111111]/75">
+              {product.Beneficio || "Fórmula editorial de pigmento puro y textura sedosa."}
+            </p>
+          </div>
+
+          <div className="mt-8 border border-[#B89768]/40 bg-[#FAF8F6] px-5 py-5">
+            <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">
+              Recomendación por tipo de piel
+            </p>
+            <p className="mt-3 [font-family:var(--font-cormorant),Georgia,serif] text-2xl leading-snug text-[#111111]">
+              {product.tipo_piel || "Todos los tipos de piel"}
+            </p>
+            <p className="mt-2 text-sm leading-relaxed text-[#111111]/60">
+              Elegida para lograr el mejor efecto sobre este tipo de piel.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onAdd(product)}
+            aria-live="polite"
+            className={`mt-8 w-full px-4 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-white transition-all duration-500 lux-ease ${
+              added ? "bg-[#B89768]" : "bg-[#111111] hover:bg-[#8B1E24]"
+            }`}
+          >
+            {added ? "AÑADIDO ✓" : "AGREGAR AL CARRITO"}
+          </button>
+        </div>
+      </div>
+
+      {ritual.length > 0 && (
+        <section className="mt-20 border-t border-[#111111]/10 pt-12">
+          <h3 className="[font-family:var(--font-cormorant),Georgia,serif] text-3xl text-[#111111]">
+            Completa tu ritual · Hacen juego
+          </h3>
+          <ul className="mt-8 grid gap-8 sm:grid-cols-3">
+            {ritual.map((item) => (
+              <li key={productId(item)}>
+                <button type="button" onClick={() => onOpen(item)} className="w-full text-left">
+                  <div className="aspect-[3/4] overflow-hidden bg-[#ECE7E1]">
+                    {item.imagen_url ? (
+                      <img src={item.imagen_url} alt={item.Nombre} className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="h-full w-full bg-[#E5DFD7]" />
+                    )}
+                  </div>
+                  <p className="mt-4 [font-family:var(--font-cormorant),Georgia,serif] text-2xl text-[#111111]">
+                    {item.Nombre}
+                  </p>
+                  <p className="mt-2 text-[12px] uppercase tracking-[0.2em]">
+                    {mxn.format(Number(item.Precio) || 0)} MXN
+                  </p>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {related.length > 0 && (
+        <section className="mt-16 border-t border-[#111111]/10 pt-12">
+          <h3 className="[font-family:var(--font-cormorant),Georgia,serif] text-3xl text-[#111111]">
+            Productos relacionados
+          </h3>
+          <ul className="mt-8 flex gap-4 overflow-x-auto pb-2 lg:grid lg:grid-cols-5 lg:overflow-visible">
+            {related.map((item) => (
+              <li key={productId(item)} className="w-[68%] shrink-0 sm:w-[42%] lg:w-auto">
+                <button type="button" onClick={() => onOpen(item)} className="w-full text-left">
+                  <div className="aspect-[3/4] overflow-hidden bg-[#ECE7E1]">
+                    {item.imagen_url ? (
+                      <img src={item.imagen_url} alt={item.Nombre} className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="h-full w-full bg-[#E5DFD7]" />
+                    )}
+                  </div>
+                  <p className="mt-3 [font-family:var(--font-cormorant),Georgia,serif] text-xl leading-snug text-[#111111]">
+                    {item.Nombre}
+                  </p>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  )
+}
+
 export default function Home() {
   const [isCartOpen, setIsCartOpen] = useState(false)
   const [cartItems, setCartItems] = useState<CartItem[]>([])
   const [products, setProducts] = useState<Producto[]>([])
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading")
   const [categoria, setCategoria] = useState<string>("Todos")
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [addedProductId, setAddedProductId] = useState<string | null>(null)
   const addedTimerRef = useRef<number | null>(null)
 
@@ -823,6 +1036,11 @@ export default function Home() {
   const [showSuccess, setShowSuccess] = useState(false)
   const [pedidoId, setPedidoId] = useState("")
   const [idCopied, setIdCopied] = useState(false)
+
+  useEffect(() => {
+    if (!selectedId) return
+    document.getElementById("coleccion")?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }, [selectedId])
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -851,7 +1069,9 @@ export default function Home() {
 
     supabase
       .from("productos")
-      .select("id, Nombre, Beneficio, Precio, imagen_url, Stock, categoria")
+      .select("id, Nombre, Beneficio, Precio, imagen_url, Stock, categoria, orden, galeria_imagenes, tipo_piel")
+      .order("orden", { ascending: true })
+      .order("id", { ascending: true })
       .then(({ data, error }) => {
         if (cancelled) return
         if (error) {
@@ -872,6 +1092,7 @@ export default function Home() {
     }
   }, [])
 
+  const selectedProduct = products.find((product) => productId(product) === selectedId) ?? null
   const activeCat = CATEGORIAS.find((c) => c.name === categoria) ?? CATEGORIAS[0]
   const visibleProducts = useMemo(
     () =>
@@ -1045,11 +1266,22 @@ export default function Home() {
             <p className="mt-14 text-center text-sm tracking-wide text-[#111111]/70">Todavía no hay productos en la tabla.</p>
           )}
 
-          {status === "ready" && products.length > 0 && visibleProducts.length === 0 && (
+          {selectedProduct && (
+            <ProductDetail
+              product={selectedProduct}
+              products={products}
+              added={addedProductId === productId(selectedProduct)}
+              onBack={() => setSelectedId(null)}
+              onOpen={(item) => setSelectedId(productId(item))}
+              onAdd={addToCart}
+            />
+          )}
+
+          {!selectedProduct && status === "ready" && products.length > 0 && visibleProducts.length === 0 && (
             <p className="mt-14 text-center text-sm tracking-wide text-[#111111]/70">Pronto habrá productos en esta categoría.</p>
           )}
 
-          {status === "ready" && visibleProducts.length > 0 && (
+          {!selectedProduct && status === "ready" && visibleProducts.length > 0 && (
             <ul className="mt-16 grid grid-cols-1 gap-x-8 gap-y-16 sm:grid-cols-2 lg:grid-cols-4">
               {visibleProducts.map((product, index) => {
                 const price = Number(product.Precio)
@@ -1063,7 +1295,11 @@ export default function Home() {
                       className="pointer-events-none absolute -inset-4 opacity-0 blur-3xl transition-opacity duration-700 group-hover:opacity-[0.07]"
                       style={{ backgroundColor: activeCat.accent }}
                     />
-                    <div className="relative aspect-[3/4] overflow-hidden bg-[#ECE7E1]">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedId(id)}
+                      className="relative block aspect-[3/4] w-full overflow-hidden bg-[#ECE7E1] text-left"
+                    >
                       {product.imagen_url ? (
                         <img
                           src={product.imagen_url}
@@ -1073,23 +1309,14 @@ export default function Home() {
                       ) : (
                         <div className="h-full w-full bg-[#E5DFD7]" />
                       )}
-                    </div>
-                    </div>
-
-                    <div className="mt-5 flex items-center gap-2" aria-label="Tonos disponibles">
-                      {toneSwatches.map((swatch) => (
-                        <span
-                          key={swatch.name}
-                          title={swatch.name}
-                          className="size-3.5 rounded-full ring-1 ring-[#111111]/10"
-                          style={{ backgroundColor: swatch.color }}
-                        />
-                      ))}
+                    </button>
                     </div>
 
-                    <div className="mt-4 flex-1">
+                    <div className="mt-5 flex-1">
                       <h3 className="[font-family:var(--font-cormorant),Georgia,serif] text-2xl leading-snug text-[#111111]">
-                        {product.Nombre}
+                        <button type="button" onClick={() => setSelectedId(id)} className="text-left">
+                          {product.Nombre}
+                        </button>
                       </h3>
                       {product.Beneficio && (
                         <p className="mt-2 text-[13px] leading-relaxed text-[#8A8178]">{product.Beneficio}</p>
