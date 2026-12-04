@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto"
-import { createClient } from "@supabase/supabase-js"
+import { getSupabaseAdmin } from "@/lib/supabase-admin"
 
 type Body = {
   pedido_id?: string | number
@@ -112,10 +112,7 @@ export async function POST(request: Request) {
   const estado = body.estado ? ESTADOS[body.estado.toLowerCase().trim()] : undefined
   // Estado desconocido: se registra en historial sin cambiar `estado`.
 
-  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/rest\/v1\/?$/, "")
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? ""
-  const supabase = createClient(url, key)
+  const supabase = getSupabaseAdmin()
 
   const query = supabase
     .from("pedidos")

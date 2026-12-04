@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useState, type FormEvent } from "react"
-import { supabase } from "@/lib/supabase"
 
 type Evento = { fecha: string; estado?: string | null; descripcion: string }
 
@@ -55,31 +54,21 @@ export default function RastreoPage() {
 
   useEffect(() => {
     if (!pedidoId) return
-    const channel = supabase
-      .channel(`pedido-${pedidoId}`)
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "pedidos", filter: `id=eq.${pedidoId}` },
-        (payload) => {
-          const row = payload.new as Partial<Pedido>
-          setPedido((current) =>
-            current
-              ? {
-                  ...current,
-                  estado: row.estado ?? current.estado,
-                  paqueteria: row.paqueteria ?? current.paqueteria,
-                  numero_guia: row.numero_guia ?? current.numero_guia,
-                  url_rastreo: row.url_rastreo ?? current.url_rastreo,
-                  historial_envio: row.historial_envio ?? current.historial_envio,
-                }
-              : current,
-          )
-        },
-      )
-      .subscribe()
-    return () => {
-      void supabase.removeChannel(channel)
-    }
+    // RLS bloquea pedidos a la anon key: refrescamos vía /api/rastreo (service role en servidor).
+    const body = JSON.stringify(
+      metodo === "email"
+        ? { id: pedidoId, metodo, email: email.trim() }
+        : { id: pedidoId, metodo, telefono: telefono.replace(/\D/g, "") },
+    )
+    const timer = setInterval(async () => {
+      try {
+        const res = await fetch("/api/rastreo", { method: "POST", headers: { "Content-Type": "application/json" }, body })
+        const data = (await res.json()) as { pedido?: Pedido }
+        if (res.ok && data.pedido) setPedido(data.pedido)
+      } catch {}
+    }, 20000)
+    return () => clearInterval(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pedidoId])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {

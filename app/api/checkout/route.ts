@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js"
+import { getSupabaseAdmin } from "@/lib/supabase-admin"
 import Stripe from "stripe"
 
 type CheckoutItem = {
@@ -19,17 +19,6 @@ type CheckoutBody = {
   items: CheckoutItem[]
 }
 
-function getSupabase() {
-  const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""
-  const supabaseUrl = rawUrl.replace(/\/rest\/v1\/?$/, "")
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? ""
-
-  if (!supabaseUrl || !supabaseKey) {
-    throw new Error("Faltan las variables de Supabase en el servidor.")
-  }
-
-  return createClient(supabaseUrl, supabaseKey)
-}
 
 function getStripe() {
   const secretKey = process.env.STRIPE_SECRET_KEY
@@ -167,7 +156,7 @@ export async function POST(request: Request) {
     }
 
     // Nombre y precio salen de Supabase: los del navegador son manipulables.
-    const supabase = getSupabase()
+    const supabase = getSupabaseAdmin()
     const { data: catalog, error: catalogError } = await supabase
       .from("productos")
       .select("id, Nombre, Precio, imagen_url")

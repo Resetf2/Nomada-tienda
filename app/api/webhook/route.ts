@@ -1,18 +1,7 @@
-﻿import { createClient } from "@supabase/supabase-js"
+import { getSupabaseAdmin } from "@/lib/supabase-admin"
 import Stripe from "stripe"
 import { crearGuiaSkydropx } from "@/lib/skydropx"
 
-function getSupabase() {
-  const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""
-  const supabaseUrl = rawUrl.replace(/\/rest\/v1\/?$/, "")
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? ""
-
-  if (!supabaseUrl || !supabaseKey) {
-    throw new Error("Faltan las variables de Supabase en el servidor.")
-  }
-
-  return createClient(supabaseUrl, supabaseKey)
-}
 
 function getStripe() {
   const secretKey = process.env.STRIPE_SECRET_KEY
@@ -109,7 +98,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Falta pedido_id." }, { status: 400 })
   }
 
-  const supabase = getSupabase()
+  const supabase = getSupabaseAdmin()
   const { data: pedido, error: updateError } = await supabase
     .from("pedidos")
     .update({ estado: "pagado" })

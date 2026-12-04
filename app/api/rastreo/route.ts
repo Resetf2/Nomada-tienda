@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js"
+import { getSupabaseAdmin } from "@/lib/supabase-admin"
 
 export async function POST(request: Request) {
   const { id, metodo, email, telefono } = (await request.json().catch(() => ({}))) as {
@@ -16,10 +16,7 @@ export async function POST(request: Request) {
     )
   }
 
-  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/rest\/v1\/?$/, "")
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? ""
-  const supabase = createClient(url, key)
+  const supabase = getSupabaseAdmin()
 
   const { data, error } = await supabase
     .from("pedidos")
