@@ -97,15 +97,47 @@ function Reveal({
 function Navbar({
   cartCount,
   setIsCartOpen,
+  categoria,
+  setCategoria,
+  bg,
 }: {
   cartCount: number
   setIsCartOpen: (open: boolean) => void
+  categoria: string
+  setCategoria: (c: string) => void
+  bg: string
 }) {
+  const pickCat = (c: string) => {
+    setCategoria(c)
+    setOpen(false)
+    document.getElementById("coleccion")?.scrollIntoView({ behavior: "smooth" })
+  }
+  const catBar = (
+    <div role="group" aria-label="Categoría" className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 py-2.5">
+      {CATEGORIAS.map((c) => (
+        <button
+          key={c.name}
+          type="button"
+          onClick={() => pickCat(c.name)}
+          aria-pressed={c.name === categoria}
+          className={`border-b pb-0.5 text-[10.5px] uppercase tracking-[0.22em] transition-all duration-500 lux-ease ${
+            c.name === categoria ? "text-[#111111]" : "border-transparent text-[#111111]/60 hover:text-[#111111]"
+          }`}
+          style={c.name === categoria ? { borderColor: c.accent } : undefined}
+        >
+          {c.name}
+        </button>
+      ))}
+    </div>
+  )
   const [open, setOpen] = useState(false)
   const active = ""
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#111111]/10 bg-[#FAF8F6]/80 backdrop-blur-md">
+    <header
+      className="sticky top-0 z-40 border-b border-[#111111]/10 backdrop-blur-md transition-colors duration-1000 ease-out"
+      style={{ backgroundColor: `${bg}D9` }}
+    >
       <nav
         aria-label="Navegación principal"
         className="mx-auto grid h-[4.25rem] max-w-[1200px] grid-cols-[auto_1fr_auto] items-center gap-4 px-6"
@@ -179,6 +211,8 @@ function Navbar({
         </div>
       </nav>
 
+      <div className="hidden border-t border-[#111111]/10 md:block">{catBar}</div>
+
       <div
         id="mobileMenu"
         className={`${open ? "block" : "hidden"} border-t border-[#111111]/10 px-6 pb-4 pt-2 md:hidden`}
@@ -193,6 +227,7 @@ function Navbar({
             {link.label}
           </a>
         ))}
+        <div className="pt-2">{catBar}</div>
       </div>
     </header>
   )
@@ -1168,7 +1203,13 @@ export default function Home() {
       className="min-h-screen text-[#111111] transition-colors duration-1000 ease-out"
       style={{ backgroundColor: activeCat.bg }}
     >
-      <Navbar cartCount={cartCount} setIsCartOpen={setIsCartOpen} />
+      <Navbar
+        cartCount={cartCount}
+        setIsCartOpen={setIsCartOpen}
+        categoria={categoria}
+        setCategoria={setCategoria}
+        bg={activeCat.bg}
+      />
 
       <main>
         <section className="border-b border-[#111111]/10">
