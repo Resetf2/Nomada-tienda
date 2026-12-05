@@ -9,6 +9,7 @@ import {
   type FormEvent,
 } from "react"
 import { supabase } from "@/lib/supabase"
+import AsesorBelleza from "@/components/AsesorBelleza"
 
 const links = [
   { label: "Colección", href: "#coleccion" },
@@ -1459,6 +1460,16 @@ export default function Home() {
           </div>
         </div>
       )}
+
+      <AsesorBelleza
+        products={products}
+        hidden={isCartOpen || showSuccess}
+        onAdd={addToCart}
+        onOpen={(p) => {
+          setSelectedId(productId(p))
+          document.getElementById("coleccion")?.scrollIntoView({ behavior: "smooth" })
+        }}
+      />
 
       <CartDrawer
         key={cartSession}
