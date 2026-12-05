@@ -1078,6 +1078,12 @@ export default function Home() {
     document.getElementById("coleccion")?.scrollIntoView({ behavior: "smooth", block: "start" })
   }, [selectedId])
 
+  const selectCategoria = (c: string) => {
+    setCategoria(c)
+    setSelectedId(null)
+    document.getElementById("coleccion")?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     if (params.get("exito") !== "true") return
@@ -1207,7 +1213,7 @@ export default function Home() {
         cartCount={cartCount}
         setIsCartOpen={setIsCartOpen}
         categoria={categoria}
-        setCategoria={setCategoria}
+        setCategoria={selectCategoria}
         bg={activeCat.bg}
       />
 
@@ -1284,7 +1290,7 @@ export default function Home() {
                   <button
                     key={c.name}
                     type="button"
-                    onClick={() => setCategoria(c.name)}
+                    onClick={() => selectCategoria(c.name)}
                     aria-pressed={active}
                     className={`border-b pb-1 text-[12px] uppercase tracking-[0.22em] transition-all duration-500 lux-ease ${
                       active ? "text-[#111111]" : "border-transparent text-[#111111]/50 hover:text-[#111111]"
