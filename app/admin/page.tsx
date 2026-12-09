@@ -47,6 +47,22 @@ export default function AdminPage() {
     setId(String(p.id))
   }
 
+  async function autocompletar() {
+    setMsg("Generando…")
+    const r = await fetch("/api/admin/autocompletar", { method: "POST", headers, body: JSON.stringify(form) })
+    const j = await r.json()
+    if (!r.ok) return setMsg(j.error ?? "Error")
+    setForm((f) => ({
+      ...f,
+      Nombre: j.Nombre,
+      Beneficio: j.Beneficio,
+      categoria: j.categoria,
+      tipo_piel: j.tipo_piel,
+      Precio: j.Precio != null ? String(j.Precio) : f.Precio,
+    }))
+    setMsg(j.usoIA ? "Autocompletado con IA ✓" : "Sin API key: campos base generados")
+  }
+
   function sugerir() {
     const c = Number(form.costo_origen)
     if (!Number.isFinite(c) || form.costo_origen === "") return setMsg("Ingresa costo_origen")
@@ -82,6 +98,7 @@ export default function AdminPage() {
         ))}
       </div>
       <div className="mt-4 flex gap-2">
+        <button onClick={autocompletar} className="border border-black px-4 py-2 text-sm">Autocompletar con IA</button>
         <button onClick={guardar} className="bg-black px-4 py-2 text-sm text-white">{id ? "Actualizar" : "Crear"}</button>
         {id && <button onClick={() => { setId(""); setForm(vacio()) }} className="border px-4 py-2 text-sm">Nuevo</button>}
       </div>
