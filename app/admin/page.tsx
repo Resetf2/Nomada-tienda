@@ -8,6 +8,7 @@ const CAMPOS = [
   "id_producto_proveedor", "costo_origen", "imagen_url", "galeria_imagenes",
 ] as const
 const vacio = () => Object.fromEntries(CAMPOS.map((c) => [c, ""])) as Record<string, string>
+const INICIALES = ["id_producto_proveedor", "Stock", "costo_origen"]
 const LARGOS = ["Beneficio", "galeria_imagenes"]
 
 export default function AdminPage() {
@@ -16,6 +17,7 @@ export default function AdminPage() {
   const [form, setForm] = useState<Record<string, string>>(vacio())
   const [id, setId] = useState("")
   const [msg, setMsg] = useState("")
+  const [listo, setListo] = useState(false)
 
   const headers = { "Content-Type": "application/json", "x-admin-secret": secret }
 
@@ -34,6 +36,7 @@ export default function AdminPage() {
     setMsg("Guardado ✓")
     setForm(vacio())
     setId("")
+    setListo(false)
     cargar()
   }
 
@@ -45,6 +48,7 @@ export default function AdminPage() {
     }
     setForm(f)
     setId(String(p.id))
+    setListo(true)
   }
 
   async function autocompletar() {
@@ -60,6 +64,7 @@ export default function AdminPage() {
       tipo_piel: j.tipo_piel,
       Precio: j.Precio != null ? String(j.Precio) : f.Precio,
     }))
+    setListo(true)
     setMsg(j.usoIA ? "Autocompletado con IA ✓" : "Sin API key: campos base generados")
   }
 
@@ -69,6 +74,7 @@ export default function AdminPage() {
     setForm({ ...form, Precio: String(Math.round((c + 120) * 1.8)) })
   }
 
+  const mostrar = listo || !!id
   const inp = "mt-1 w-full border border-black/20 px-3 py-2 text-sm"
 
   return (
@@ -81,7 +87,7 @@ export default function AdminPage() {
       <p className="mt-2 text-sm text-black/60">{msg}</p>
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
-        {CAMPOS.map((c) => (
+        {CAMPOS.filter((c) => mostrar || INICIALES.includes(c)).map((c) => (
           <label key={c} className={`text-xs uppercase tracking-wide ${LARGOS.includes(c) ? "sm:col-span-2" : ""}`}>
             {c}
             {LARGOS.includes(c) ? (
@@ -98,9 +104,9 @@ export default function AdminPage() {
         ))}
       </div>
       <div className="mt-4 flex gap-2">
-        <button onClick={autocompletar} className="border border-black px-4 py-2 text-sm">Autocompletar con IA</button>
-        <button onClick={guardar} className="bg-black px-4 py-2 text-sm text-white">{id ? "Actualizar" : "Crear"}</button>
-        {id && <button onClick={() => { setId(""); setForm(vacio()) }} className="border px-4 py-2 text-sm">Nuevo</button>}
+        {!mostrar && <button onClick={autocompletar} className="bg-black px-4 py-2 text-sm text-white">Crear con IA</button>}
+        {mostrar && <button onClick={guardar} className="bg-black px-4 py-2 text-sm text-white">{id ? "Actualizar" : "Crear"}</button>}
+        {mostrar && <button onClick={() => { setId(""); setForm(vacio()); setListo(false) }} className="border px-4 py-2 text-sm">Nuevo</button>}
       </div>
 
       <ul className="mt-8 divide-y divide-black/10 text-sm">
