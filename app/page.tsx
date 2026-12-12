@@ -1082,26 +1082,54 @@ type CostosMap = Record<string, { origen: number | null; envio: number | null }>
 function Mayoreo({ products, costos }: { products: Producto[]; costos: CostosMap }) {
   const [id, setId] = useState("")
   const [qty, setQty] = useState(10)
+  const [loteItems, setLoteItems] = useState<{ id: string; piezas: number }[]>([])
   const p = products.find((x) => x.id === id) ?? products[0]
-  const unit = p ? Number(p.Precio) || 0 : 0
-  const tier = [...MAYOREO_TIERS].reverse().find((t) => qty >= t.min)
-  const isMayoreo = qty >= MAYOREO_MIN
-  const retail = unit * qty
-  const costo = p ? costos[p.id] : undefined
-  const envio = isMayoreo ? (costo?.envio ?? envioLote(qty)) : 0
-  const origen = costo?.origen && costo.origen > 0 ? costo.origen : unit * 0.35
-  const costoTotalLote = origen * qty + envio
+
+  const addItem = () => {
+    if (!p) return
+    setLoteItems((prev) =>
+      prev.some((i) => i.id === p.id)
+        ? prev.map((i) => (i.id === p.id ? { ...i, piezas: i.piezas + qty } : i))
+        : [...prev, { id: p.id, piezas: qty }],
+    )
+  }
+  const bump = (pid: string, d: number) =>
+    setLoteItems((prev) =>
+      prev.map((i) => (i.id === pid ? { ...i, piezas: Math.max(1, i.piezas + d) } : i)),
+    )
+  const remove = (pid: string) => setLoteItems((prev) => prev.filter((i) => i.id !== pid))
+
+  const lines = loteItems.flatMap((i) => {
+    const prod = products.find((x) => x.id === i.id)
+    if (!prod) return []
+    const precio = Number(prod.Precio) || 0
+    const origen = costos[prod.id]?.origen
+    return [{ id: i.id, nombre: prod.Nombre, piezas: i.piezas, precio, costo: origen || precio * 0.35 }]
+  })
+  const totalPiezas = lines.reduce((s, l) => s + l.piezas, 0)
+  const tier = [...MAYOREO_TIERS].reverse().find((t) => totalPiezas >= t.min)
+  const isMayoreo = totalPiezas >= MAYOREO_MIN
+  const subtotalMenudeo = lines.reduce((s, l) => s + l.precio * l.piezas, 0)
+  const costoTotalLote =
+    lines.reduce((s, l) => s + l.costo * l.piezas, 0) + (isMayoreo ? envioLote(totalPiezas) : 0)
   // piso protegido: ≥5% neto libre tras envío y comisión (~4.2%)
-  const piso = costoTotalLote / 0.95 / 0.958
-  const wanted = retail * (1 - (tier?.off ?? 0))
-  const total = isMayoreo ? Math.min(retail, Math.max(wanted, piso)) : retail
-  const unitFinal = qty > 0 ? total / qty : 0
-  const saving = unit - unitFinal
-  const off = retail > 0 ? 1 - total / retail : 0
+  const pisoLote = costoTotalLote / 0.95 / 0.958
+  const descuentoTramo = tier?.off ?? 0
+  const totalLote = isMayoreo
+    ? Math.min(
+        subtotalMenudeo,
+        Math.max(Math.round(subtotalMenudeo * (1 - descuentoTramo)), Math.ceil(pisoLote)),
+      )
+    : subtotalMenudeo
+  const ahorro = subtotalMenudeo - totalLote
   const wa = process.env.NEXT_PUBLIC_WHATSAPP_MAYOREO
-  const msg = p
-    ? `Hola NÓMADA, quiero cotizar mayoreo:\n${qty}x ${p.Nombre}\nPrecio individual: ${mxn.format(unit)} c/u\nPrecio mayoreo: ${mxn.format(unitFinal)} c/u\nAhorro por pieza: ${mxn.format(saving)} (${(off * 100).toFixed(1)}%)\nTotal del lote: ${mxn.format(total)} MXN`
+  const msg = lines.length
+    ? `Hola NÓMADA, quiero cotizar este lote de mayoreo:\n${lines
+        .map((l) => `• ${l.piezas}x ${l.nombre} (${mxn.format(l.precio)} c/u)`)
+        .join("\n")}\nTotal de piezas: ${totalPiezas}\nSubtotal menudeo: ${mxn.format(subtotalMenudeo)}\nAhorro: ${mxn.format(ahorro)}\nTotal cotizado: ${mxn.format(totalLote)} MXN`
     : ""
+  const btn =
+    "border border-[#FAF8F6]/25 px-3 py-1 text-sm text-[#FAF8F6] transition-colors hover:border-[#B89768] hover:text-[#B89768]"
   return (
     <section id="mayoreo" className="bg-[#111111] text-[#FAF8F6]">
       <Reveal className="mx-auto max-w-[1200px] px-6 py-24 sm:py-32">
@@ -1111,7 +1139,7 @@ function Mayoreo({ products, costos }: { products: Producto[]; costos: CostosMap
             Más piezas, mejor precio
           </h2>
           <p className="mt-4 text-sm leading-relaxed text-[#FAF8F6]/65">
-            Compra por volumen y ahorra de forma progresiva según el número de piezas. Calcula tu lote y solicita la cotización.
+            Arma un lote mixto con varios productos: el descuento se calcula sobre el total de piezas. Antes de {MAYOREO_MIN} piezas aplica precio individual.
           </p>
         </div>
         <ul className="mt-12 grid grid-cols-2 gap-6 border-t border-[#FAF8F6]/15 pt-10 md:grid-cols-6">
@@ -1123,39 +1151,67 @@ function Mayoreo({ products, costos }: { products: Producto[]; costos: CostosMap
           ))}
         </ul>
         {p && (
-          <div className="mt-10 grid gap-6 border border-[#FAF8F6]/15 p-6 md:grid-cols-[1fr_140px_1fr] md:items-end">
-            <label className="block text-[11px] uppercase tracking-[0.22em] text-[#B89768]">
-              Producto
-              <select
-                value={p.id}
-                onChange={(e) => setId(e.target.value)}
-                className="mt-2 w-full border border-[#FAF8F6]/25 bg-[#111111] px-3 py-3 text-sm normal-case tracking-normal text-[#FAF8F6]"
+          <div className="mt-10 border border-[#FAF8F6]/15 p-6">
+            <div className="grid gap-6 md:grid-cols-[1fr_140px_auto] md:items-end">
+              <label className="block text-[11px] uppercase tracking-[0.22em] text-[#B89768]">
+                Producto
+                <select
+                  value={p.id}
+                  onChange={(e) => setId(e.target.value)}
+                  className="mt-2 w-full border border-[#FAF8F6]/25 bg-[#111111] px-3 py-3 text-sm normal-case tracking-normal text-[#FAF8F6]"
+                >
+                  {products.map((x) => (
+                    <option key={x.id} value={x.id}>{x.Nombre}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-[11px] uppercase tracking-[0.22em] text-[#B89768]">
+                Piezas
+                <input
+                  type="number"
+                  min={1}
+                  value={qty}
+                  onChange={(e) => setQty(Math.max(1, Math.floor(Number(e.target.value) || 1)))}
+                  className="mt-2 w-full border border-[#FAF8F6]/25 bg-transparent px-3 py-3 text-sm text-[#FAF8F6]"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={addItem}
+                className="border border-[#B89768] px-5 py-3 text-[11px] uppercase tracking-[0.22em] text-[#B89768] transition-colors duration-500 hover:bg-[#B89768] hover:text-[#111111]"
               >
-                {products.map((x) => (
-                  <option key={x.id} value={x.id}>{x.Nombre}</option>
+                AGREGAR AL LOTE
+              </button>
+            </div>
+            {lines.length > 0 && (
+              <ul className="mt-8 divide-y divide-[#FAF8F6]/10 border-t border-[#FAF8F6]/15">
+                {lines.map((l) => (
+                  <li key={l.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                    <span className="min-w-0 flex-1 truncate">{l.nombre}</span>
+                    <span className="text-[#FAF8F6]/65">{mxn.format(l.precio)} c/u</span>
+                    <span className="flex items-center gap-2">
+                      <button type="button" aria-label="Quitar una pieza" onClick={() => bump(l.id, -1)} className={btn}>−</button>
+                      <span className="w-8 text-center">{l.piezas}</span>
+                      <button type="button" aria-label="Agregar una pieza" onClick={() => bump(l.id, 1)} className={btn}>+</button>
+                      <button type="button" aria-label="Eliminar del lote" onClick={() => remove(l.id)} className={btn}>✕</button>
+                    </span>
+                  </li>
                 ))}
-              </select>
-            </label>
-            <label className="block text-[11px] uppercase tracking-[0.22em] text-[#B89768]">
-              Piezas
-              <input
-                type="number"
-                min={1}
-                value={qty}
-                onChange={(e) => setQty(Math.max(1, Math.floor(Number(e.target.value) || 1)))}
-                className="mt-2 w-full border border-[#FAF8F6]/25 bg-transparent px-3 py-3 text-sm text-[#FAF8F6]"
-              />
-            </label>
-            <div>
+              </ul>
+            )}
+            <div className="mt-6 border-t border-[#FAF8F6]/15 pt-6">
               <p className="text-sm text-[#FAF8F6]/65">
-                {isMayoreo
-                  ? `${mxn.format(unitFinal)} c/u · ahorras ${mxn.format(saving)} por pieza (−${(off * 100).toFixed(1)}%)`
-                  : `${mxn.format(unit)} c/u · precio individual/menudeo; el mayoreo inicia en ${MAYOREO_MIN} piezas`}
+                {totalPiezas} {totalPiezas === 1 ? "pieza" : "piezas"} en el lote
+                {lines.length === 0
+                  ? " · agrega productos para cotizar"
+                  : isMayoreo
+                    ? ` · ahorras ${mxn.format(ahorro)} (−${subtotalMenudeo > 0 ? ((ahorro / subtotalMenudeo) * 100).toFixed(1) : "0.0"}%)`
+                    : ` · precio individual/menudeo; el mayoreo inicia en ${MAYOREO_MIN} piezas`}
               </p>
               <p className="mt-1 [font-family:var(--font-cormorant),Georgia,serif] text-3xl text-[#FAF8F6]">
-                {mxn.format(total)} MXN
+                {mxn.format(totalLote)} MXN
               </p>
-              {wa ? (
+              {wa && lines.length > 0 ? (
                 <a
                   href={`https://wa.me/${wa}?text=${encodeURIComponent(msg)}`}
                   target="_blank"
