@@ -8,6 +8,7 @@ import {
   useState,
   type FormEvent,
 } from "react"
+import { createPortal } from "react-dom"
 import { supabase } from "@/lib/supabase"
 import AsesorBelleza from "@/components/AsesorBelleza"
 
@@ -94,6 +95,178 @@ function Reveal({
   )
 }
 
+type CuentaPedido = { id: string; fecha: string | null; estado: string; total: number; productos: string }
+
+function CuentaModal({ onClose }: { onClose: () => void }) {
+  const [mode, setMode] = useState<"login" | "registro">("login")
+  const [telefono, setTelefono] = useState("")
+  const [password, setPassword] = useState("")
+  const [nombre, setNombre] = useState("")
+  const [token, setToken] = useState<string | null>(null)
+  const [user, setUser] = useState<{ nombre: string | null; telefono: string } | null>(null)
+  const [pedidos, setPedidos] = useState<CuentaPedido[] | null>(null)
+  const [error, setError] = useState("")
+  const [busy, setBusy] = useState(false)
+
+  const cargar = useCallback(async (t: string) => {
+    const r = await fetch("/api/cuenta/pedidos", { headers: { Authorization: `Bearer ${t}` } })
+    if (r.status === 401) {
+      localStorage.removeItem("nomada_cuenta")
+      setToken(null)
+      setUser(null)
+      return
+    }
+    const d = await r.json()
+    if (!r.ok) return setError(d.error ?? "No se pudo leer tu historial.")
+    setUser({ nombre: d.nombre, telefono: d.telefono })
+    setPedidos(d.pedidos)
+  }, [])
+
+  useEffect(() => {
+    const t = localStorage.getItem("nomada_cuenta")
+    if (t) {
+      setToken(t)
+      void cargar(t)
+    }
+  }, [cargar])
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    setError("")
+    setBusy(true)
+    try {
+      const r = await fetch(`/api/cuenta/${mode}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ telefono, password, nombre }),
+      })
+      const d = await r.json()
+      if (!r.ok) return setError(d.error ?? "Ocurrió un error.")
+      localStorage.setItem("nomada_cuenta", d.token)
+      setToken(d.token)
+      setPassword("")
+      await cargar(d.token)
+    } catch {
+      setError("No se pudo conectar. Intenta de nuevo.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const salir = () => {
+    localStorage.removeItem("nomada_cuenta")
+    setToken(null)
+    setUser(null)
+    setPedidos(null)
+  }
+
+  const input = "mt-2 w-full border border-[#111111]/25 bg-transparent px-3 py-3 text-sm normal-case tracking-normal text-[#111111]"
+  const label = "block text-[11px] uppercase tracking-[0.22em] text-[#B89768]"
+  return createPortal(
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 px-4" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Mi cuenta"
+        className="max-h-[90vh] w-full max-w-md overflow-y-auto bg-[#FAF8F6] p-8 text-[#111111]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between">
+          <h2 className="[font-family:var(--font-cormorant),Georgia,serif] text-3xl">
+            {user ? `Hola${user.nombre ? `, ${user.nombre}` : ""}` : mode === "login" ? "Iniciar sesión" : "Crear cuenta"}
+          </h2>
+          <button type="button" aria-label="Cerrar" onClick={onClose} className="text-xl leading-none text-[#111111]/60 hover:text-[#111111]">✕</button>
+        </div>
+
+        {user ? (
+          <div className="mt-6">
+            <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">Historial de compras</p>
+            {pedidos === null ? (
+              <p className="mt-4 text-sm text-[#111111]/60">Cargando…</p>
+            ) : pedidos.length === 0 ? (
+              <p className="mt-4 text-sm text-[#111111]/60">Aún no tienes compras con este número.</p>
+            ) : (
+              <ul className="mt-4 divide-y divide-[#111111]/10 border-y border-[#111111]/10">
+                {pedidos.map((p) => (
+                  <li key={p.id} className="py-3 text-sm">
+                    <div className="flex justify-between gap-3">
+                      <span className="font-medium">Pedido #{p.id.length > 8 ? p.id.slice(0, 8) : p.id}</span>
+                      <span>{mxn.format(p.total)} MXN</span>
+                    </div>
+                    <div className="mt-1 flex justify-between gap-3 text-[#111111]/60">
+                      <span>{p.fecha ? new Date(p.fecha).toLocaleDateString("es-MX") : "—"}</span>
+                      <span className="uppercase tracking-[0.12em]">{p.estado}</span>
+                    </div>
+                    {p.productos && <p className="mt-1 text-[#111111]/60">{p.productos}</p>}
+                    <a href="/rastreo" className="mt-1 inline-block text-[11px] uppercase tracking-[0.22em] text-[#B89768] hover:underline">Rastrear</a>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {error && <p className="mt-3 text-sm text-[#8B1E24]">{error}</p>}
+            <button type="button" onClick={salir} className="mt-6 text-[11px] uppercase tracking-[0.22em] text-[#111111]/60 hover:text-[#111111]">
+              Cerrar sesión
+            </button>
+          </div>
+        ) : token ? (
+          <p className="mt-6 text-sm text-[#111111]/60">Cargando…</p>
+        ) : (
+          <form onSubmit={submit} className="mt-6 space-y-5">
+            {mode === "registro" && (
+              <label className={label}>
+                Nombre (opcional)
+                <input value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="name" className={input} />
+              </label>
+            )}
+            <label className={label}>
+              Número de WhatsApp (10 dígitos)
+              <input
+                value={telefono}
+                onChange={(e) => setTelefono(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                inputMode="numeric"
+                autoComplete="tel-national"
+                required
+                className={input}
+              />
+            </label>
+            <label className={label}>
+              Contraseña
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                minLength={mode === "registro" ? 6 : undefined}
+                autoComplete={mode === "registro" ? "new-password" : "current-password"}
+                required
+                className={input}
+              />
+            </label>
+            {error && <p className="text-sm text-[#8B1E24]">{error}</p>}
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full bg-[#111111] px-7 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-white transition-all duration-500 hover:bg-[#8B1E24] disabled:opacity-50"
+            >
+              {busy ? "…" : mode === "login" ? "ENTRAR" : "CREAR CUENTA"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode(mode === "login" ? "registro" : "login")
+                setError("")
+              }}
+              className="block text-[11px] uppercase tracking-[0.22em] text-[#111111]/60 hover:text-[#111111]"
+            >
+              {mode === "login" ? "¿No tienes cuenta? Regístrate" : "¿Ya tienes cuenta? Inicia sesión"}
+            </button>
+          </form>
+        )}
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
 function Navbar({
   cartCount,
   setIsCartOpen,
@@ -131,6 +304,7 @@ function Navbar({
     </div>
   )
   const [open, setOpen] = useState(false)
+  const [cuentaOpen, setCuentaOpen] = useState(false)
   const active = ""
 
   return (
@@ -175,6 +349,13 @@ function Navbar({
         </ul>
 
         <div className="flex shrink-0 items-center gap-1 justify-self-end">
+          <button
+            type="button"
+            onClick={() => setCuentaOpen(true)}
+            className="mr-3 hidden text-[11px] uppercase tracking-[0.22em] text-[#111111]/55 transition-all duration-500 lux-ease hover:text-[#111111] md:block"
+          >
+            Mi cuenta
+          </button>
           <button
             type="button"
             onClick={() => setIsCartOpen(true)}
@@ -227,8 +408,19 @@ function Navbar({
             {link.label}
           </a>
         ))}
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(false)
+            setCuentaOpen(true)
+          }}
+          className="block w-full border-b border-[#111111]/10 py-3 text-left text-[12px] uppercase tracking-[0.22em] text-[#111111]"
+        >
+          Mi cuenta
+        </button>
         <div className="pt-2">{catBar}</div>
       </div>
+      {cuentaOpen && <CuentaModal onClose={() => setCuentaOpen(false)} />}
     </header>
   )
 }

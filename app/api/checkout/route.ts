@@ -206,19 +206,24 @@ export async function POST(request: Request) {
       .map((item) => `${item.quantity}x ${item.name}`)
       .join(", ")
 
-    const { data: pedido, error: orderError } = await supabase
+    const pedidoRow = {
+      cliente_nombre: clienteNombre,
+      cliente_email: clienteEmail,
+      cliente_telefono: clienteTelefono,
+      direccion_envio: direccionEnvio,
+      productos: normalizedItems,
+      total,
+      estado: "pendiente",
+    }
+    let { data: pedido, error: orderError } = await supabase
       .from("pedidos")
-      .insert({
-        cliente_nombre: clienteNombre,
-        cliente_email: clienteEmail,
-        cliente_telefono: clienteTelefono,
-        direccion_envio: direccionEnvio,
-        productos: normalizedItems,
-        total,
-        estado: "pendiente",
-      })
+      .insert({ ...pedidoRow, cliente_telefono_10: clienteTelefono.replace(/\D/g, "").slice(-10) })
       .select("id")
       .single()
+    if (orderError) {
+      // Si la columna cliente_telefono_10 aún no existe (migración pendiente), guarda sin ella.
+      ;({ data: pedido, error: orderError } = await supabase.from("pedidos").insert(pedidoRow).select("id").single())
+    }
 
     if (orderError || !pedido?.id) {
       console.error("Error al guardar pedido en Supabase:", orderError)
