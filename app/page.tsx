@@ -1061,22 +1061,46 @@ function ProductDetail({
 }
 
 const MAYOREO_TIERS = [
-  { min: 6, off: 0.1 },
-  { min: 12, off: 0.15 },
-  { min: 24, off: 0.2 },
+  { min: 10, off: 0.18 },
+  { min: 15, off: 0.25 },
+  { min: 25, off: 0.32 },
+  { min: 35, off: 0.38 },
+  { min: 50, off: 0.45 },
+  { min: 100, off: 0.52 },
 ]
+const MAYOREO_MIN = MAYOREO_TIERS[0].min
 
-function Mayoreo({ products }: { products: Producto[] }) {
+function envioLote(qty: number) {
+  if (qty <= 15) return 150
+  if (qty <= 35) return 220
+  if (qty <= 50) return 320
+  return 450
+}
+
+type CostosMap = Record<string, { origen: number | null; envio: number | null }>
+
+function Mayoreo({ products, costos }: { products: Producto[]; costos: CostosMap }) {
   const [id, setId] = useState("")
-  const [qty, setQty] = useState(12)
+  const [qty, setQty] = useState(10)
   const p = products.find((x) => x.id === id) ?? products[0]
   const unit = p ? Number(p.Precio) || 0 : 0
   const tier = [...MAYOREO_TIERS].reverse().find((t) => qty >= t.min)
-  const off = tier?.off ?? 0
-  const total = unit * qty * (1 - off)
+  const isMayoreo = qty >= MAYOREO_MIN
+  const retail = unit * qty
+  const costo = p ? costos[p.id] : undefined
+  const envio = isMayoreo ? (costo?.envio ?? envioLote(qty)) : 0
+  const origen = costo?.origen && costo.origen > 0 ? costo.origen : unit * 0.35
+  const costoTotalLote = origen * qty + envio
+  // piso protegido: ≥5% neto libre tras envío y comisión (~4.2%)
+  const piso = costoTotalLote / 0.95 / 0.958
+  const wanted = retail * (1 - (tier?.off ?? 0))
+  const total = isMayoreo ? Math.min(retail, Math.max(wanted, piso)) : retail
+  const unitFinal = qty > 0 ? total / qty : 0
+  const saving = unit - unitFinal
+  const off = retail > 0 ? 1 - total / retail : 0
   const wa = process.env.NEXT_PUBLIC_WHATSAPP_MAYOREO
   const msg = p
-    ? `Hola NÓMADA, quiero cotizar mayoreo: ${qty}x ${p.Nombre} (total estimado ${mxn.format(total)} MXN).`
+    ? `Hola NÓMADA, quiero cotizar mayoreo:\n${qty}x ${p.Nombre}\nPrecio individual: ${mxn.format(unit)} c/u\nPrecio mayoreo: ${mxn.format(unitFinal)} c/u\nAhorro por pieza: ${mxn.format(saving)} (${(off * 100).toFixed(1)}%)\nTotal del lote: ${mxn.format(total)} MXN`
     : ""
   return (
     <section id="mayoreo" className="bg-[#111111] text-[#FAF8F6]">
@@ -1090,11 +1114,11 @@ function Mayoreo({ products }: { products: Producto[] }) {
             Compra por volumen y ahorra de forma progresiva según el número de piezas. Calcula tu lote y solicita la cotización.
           </p>
         </div>
-        <ul className="mt-12 grid gap-6 border-t border-[#FAF8F6]/15 pt-10 md:grid-cols-3">
+        <ul className="mt-12 grid grid-cols-2 gap-6 border-t border-[#FAF8F6]/15 pt-10 md:grid-cols-6">
           {MAYOREO_TIERS.map((t) => (
             <li key={t.min}>
-              <p className="[font-family:var(--font-cormorant),Georgia,serif] text-4xl text-[#B89768]">{t.off * 100}%</p>
-              <p className="mt-2 text-sm text-[#FAF8F6]/65">desde {t.min} piezas</p>
+              <p className="[font-family:var(--font-cormorant),Georgia,serif] text-4xl text-[#B89768]">hasta {Math.round(t.off * 100)}%</p>
+              <p className="mt-2 text-sm text-[#FAF8F6]/65">{t.min === 100 ? "100+" : `desde ${t.min}`} piezas</p>
             </li>
           ))}
         </ul>
@@ -1124,7 +1148,9 @@ function Mayoreo({ products }: { products: Producto[] }) {
             </label>
             <div>
               <p className="text-sm text-[#FAF8F6]/65">
-                {mxn.format(unit)} c/u{off ? ` · −${off * 100}%` : " · sin descuento (mín. 6 pzs)"}
+                {isMayoreo
+                  ? `${mxn.format(unitFinal)} c/u · ahorras ${mxn.format(saving)} por pieza (−${(off * 100).toFixed(1)}%)`
+                  : `${mxn.format(unit)} c/u · precio individual/menudeo; el mayoreo inicia en ${MAYOREO_MIN} piezas`}
               </p>
               <p className="mt-1 [font-family:var(--font-cormorant),Georgia,serif] text-3xl text-[#FAF8F6]">
                 {mxn.format(total)} MXN
@@ -1151,6 +1177,7 @@ export default function Home() {
   const [isCartOpen, setIsCartOpen] = useState(false)
   const [cartItems, setCartItems] = useState<CartItem[]>([])
   const [products, setProducts] = useState<Producto[]>([])
+  const [costos, setCostos] = useState<CostosMap>({})
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading")
   const [categoria, setCategoria] = useState<string>("Todos")
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -1197,6 +1224,27 @@ export default function Home() {
 
   useEffect(() => {
     let cancelled = false
+    const parseCostos = (rows: Record<string, unknown>[]) => {
+      const m: CostosMap = {}
+      for (const r of rows) {
+        const o = r.costo_origen == null ? NaN : Number(r.costo_origen)
+        const e = r.costo_envio == null ? NaN : Number(r.costo_envio)
+        m[String(r.id)] = { origen: Number.isFinite(o) ? o : null, envio: Number.isFinite(e) ? e : null }
+      }
+      return m
+    }
+    // Consulta aparte: si costo_envio no existe, reintenta sin él sin romper el catálogo.
+    supabase
+      .from("productos")
+      .select("id, costo_origen, costo_envio")
+      .then(async ({ data, error }) => {
+        let rows = data as Record<string, unknown>[] | null
+        if (error) {
+          const r2 = await supabase.from("productos").select("id, costo_origen")
+          rows = r2.data as Record<string, unknown>[] | null
+        }
+        if (!cancelled && rows) setCostos(parseCostos(rows))
+      })
 
     supabase
       .from("productos")
@@ -1480,7 +1528,7 @@ export default function Home() {
           )}
         </section>
 
-        <Mayoreo products={products} />
+        <Mayoreo products={products} costos={costos} />
       </main>
 
       <footer id="footer" className="border-t border-[#111111]/10 bg-[#FAF8F6]">
