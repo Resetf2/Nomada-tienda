@@ -95,6 +95,15 @@ function Reveal({
   )
 }
 
+function getDeviceId() {
+  let id = localStorage.getItem("nomada_device")
+  if (!id) {
+    id = crypto.randomUUID()
+    localStorage.setItem("nomada_device", id)
+  }
+  return id
+}
+
 type CuentaPedido = { id: string; fecha: string | null; estado: string; total: number; productos: string }
 
 function CuentaModal({ onClose }: { onClose: () => void }) {
@@ -139,7 +148,7 @@ function CuentaModal({ onClose }: { onClose: () => void }) {
       const r = await fetch(`/api/cuenta/${mode}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ telefono, password, nombre }),
+        body: JSON.stringify({ telefono, password, nombre, deviceId: getDeviceId() }),
       })
       const d = await r.json()
       if (!r.ok) return setError(d.error ?? "Ocurrió un error.")
