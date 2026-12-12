@@ -1122,10 +1122,20 @@ function Mayoreo({ products, costos }: { products: Producto[]; costos: CostosMap
       )
     : subtotalMenudeo
   const ahorro = subtotalMenudeo - totalLote
+  // factor efectivo (tramo ajustado al piso) prorrateado por línea; la última absorbe el redondeo
+  const factor = subtotalMenudeo > 0 ? totalLote / subtotalMenudeo : 1
+  let acumulado = 0
+  const priced = lines.map((l, idx) => {
+    const sinRedondeo = Math.round(l.precio * l.piezas * Math.min(1, factor) * 100) / 100
+    const totalLinea =
+      idx === lines.length - 1 ? Math.round((totalLote - acumulado) * 100) / 100 : sinRedondeo
+    acumulado += totalLinea
+    return { ...l, totalLinea, unitFinal: totalLinea / l.piezas }
+  })
   const wa = process.env.NEXT_PUBLIC_WHATSAPP_MAYOREO
   const msg = lines.length
-    ? `Hola NÓMADA, quiero cotizar este lote de mayoreo:\n${lines
-        .map((l) => `• ${l.piezas}x ${l.nombre} (${mxn.format(l.precio)} c/u)`)
+    ? `Hola NÓMADA, quiero cotizar este lote de mayoreo:\n${priced
+        .map((l) => `• ${l.piezas}x ${l.nombre} (${mxn.format(l.unitFinal)} c/u = ${mxn.format(l.totalLinea)})`)
         .join("\n")}\nTotal de piezas: ${totalPiezas}\nSubtotal menudeo: ${mxn.format(subtotalMenudeo)}\nAhorro: ${mxn.format(ahorro)}\nTotal cotizado: ${mxn.format(totalLote)} MXN`
     : ""
   const btn =
@@ -1185,10 +1195,15 @@ function Mayoreo({ products, costos }: { products: Producto[]; costos: CostosMap
             </div>
             {lines.length > 0 && (
               <ul className="mt-8 divide-y divide-[#FAF8F6]/10 border-t border-[#FAF8F6]/15">
-                {lines.map((l) => (
+                {priced.map((l) => (
                   <li key={l.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
                     <span className="min-w-0 flex-1 truncate">{l.nombre}</span>
-                    <span className="text-[#FAF8F6]/65">{mxn.format(l.precio)} c/u</span>
+                    <span className="text-[#FAF8F6]/65">
+                      {mxn.format(l.unitFinal)} c/u
+                      {l.unitFinal < l.precio - 0.005 && (
+                        <s className="ml-2 text-[#FAF8F6]/35">{mxn.format(l.precio)}</s>
+                      )}
+                    </span>
                     <span className="flex items-center gap-2">
                       <button type="button" aria-label="Quitar una pieza" onClick={() => bump(l.id, -1)} className={btn}>−</button>
                       <span className="w-8 text-center">{l.piezas}</span>
