@@ -13,7 +13,7 @@ import AsesorBelleza from "@/components/AsesorBelleza"
 
 const links = [
   { label: "Colección", href: "#coleccion" },
-  { label: "Atelier", href: "#atelier" },
+  { label: "Mayoreo", href: "#mayoreo" },
   { label: "Rastrear Pedido", href: "/rastreo" },
 ]
 
@@ -1060,6 +1060,93 @@ function ProductDetail({
   )
 }
 
+const MAYOREO_TIERS = [
+  { min: 6, off: 0.1 },
+  { min: 12, off: 0.15 },
+  { min: 24, off: 0.2 },
+]
+
+function Mayoreo({ products }: { products: Producto[] }) {
+  const [id, setId] = useState("")
+  const [qty, setQty] = useState(12)
+  const p = products.find((x) => x.id === id) ?? products[0]
+  const unit = p ? Number(p.Precio) || 0 : 0
+  const tier = [...MAYOREO_TIERS].reverse().find((t) => qty >= t.min)
+  const off = tier?.off ?? 0
+  const total = unit * qty * (1 - off)
+  const wa = process.env.NEXT_PUBLIC_WHATSAPP_MAYOREO
+  const msg = p
+    ? `Hola NÓMADA, quiero cotizar mayoreo: ${qty}x ${p.Nombre} (total estimado ${mxn.format(total)} MXN).`
+    : ""
+  return (
+    <section id="mayoreo" className="bg-[#111111] text-[#FAF8F6]">
+      <Reveal className="mx-auto max-w-[1200px] px-6 py-24 sm:py-32">
+        <div className="max-w-2xl">
+          <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">Mayoreo Nómada</p>
+          <h2 className="mt-4 [font-family:var(--font-cormorant),Georgia,serif] text-4xl leading-tight sm:text-5xl">
+            Más piezas, mejor precio
+          </h2>
+          <p className="mt-4 text-sm leading-relaxed text-[#FAF8F6]/65">
+            Compra por volumen y ahorra de forma progresiva según el número de piezas. Calcula tu lote y solicita la cotización.
+          </p>
+        </div>
+        <ul className="mt-12 grid gap-6 border-t border-[#FAF8F6]/15 pt-10 md:grid-cols-3">
+          {MAYOREO_TIERS.map((t) => (
+            <li key={t.min}>
+              <p className="[font-family:var(--font-cormorant),Georgia,serif] text-4xl text-[#B89768]">{t.off * 100}%</p>
+              <p className="mt-2 text-sm text-[#FAF8F6]/65">desde {t.min} piezas</p>
+            </li>
+          ))}
+        </ul>
+        {p && (
+          <div className="mt-10 grid gap-6 border border-[#FAF8F6]/15 p-6 md:grid-cols-[1fr_140px_1fr] md:items-end">
+            <label className="block text-[11px] uppercase tracking-[0.22em] text-[#B89768]">
+              Producto
+              <select
+                value={p.id}
+                onChange={(e) => setId(e.target.value)}
+                className="mt-2 w-full border border-[#FAF8F6]/25 bg-[#111111] px-3 py-3 text-sm normal-case tracking-normal text-[#FAF8F6]"
+              >
+                {products.map((x) => (
+                  <option key={x.id} value={x.id}>{x.Nombre}</option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-[11px] uppercase tracking-[0.22em] text-[#B89768]">
+              Piezas
+              <input
+                type="number"
+                min={1}
+                value={qty}
+                onChange={(e) => setQty(Math.max(1, Math.floor(Number(e.target.value) || 1)))}
+                className="mt-2 w-full border border-[#FAF8F6]/25 bg-transparent px-3 py-3 text-sm text-[#FAF8F6]"
+              />
+            </label>
+            <div>
+              <p className="text-sm text-[#FAF8F6]/65">
+                {mxn.format(unit)} c/u{off ? ` · −${off * 100}%` : " · sin descuento (mín. 6 pzs)"}
+              </p>
+              <p className="mt-1 [font-family:var(--font-cormorant),Georgia,serif] text-3xl text-[#FAF8F6]">
+                {mxn.format(total)} MXN
+              </p>
+              {wa ? (
+                <a
+                  href={`https://wa.me/${wa}?text=${encodeURIComponent(msg)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-4 inline-block border border-[#B89768] px-5 py-3 text-[11px] uppercase tracking-[0.22em] text-[#B89768] transition-colors duration-500 hover:bg-[#B89768] hover:text-[#111111]"
+                >
+                  COTIZAR LOTE
+                </a>
+              ) : null}
+            </div>
+          </div>
+        )}
+      </Reveal>
+    </section>
+  )
+}
+
 export default function Home() {
   const [isCartOpen, setIsCartOpen] = useState(false)
   const [cartItems, setCartItems] = useState<CartItem[]>([])
@@ -1393,30 +1480,7 @@ export default function Home() {
           )}
         </section>
 
-        <section id="atelier" className="bg-[#111111] text-[#FAF8F6]">
-          <Reveal className="mx-auto max-w-[1200px] px-6 py-24 sm:py-32">
-            <div className="max-w-2xl">
-              <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">El Atelier Nómada</p>
-              <h2 className="mt-4 [font-family:var(--font-cormorant),Georgia,serif] text-4xl leading-tight sm:text-5xl">
-                Cosmética pensada como un gesto de autor
-              </h2>
-            </div>
-
-            <ul className="mt-14 grid gap-10 border-t border-[#FAF8F6]/15 pt-12 md:grid-cols-3">
-              {[
-                { n: "I.", title: "Pigmentos Puros", copy: "Concentración cromática intensa, sin perder suavidad sobre la piel." },
-                { n: "II.", title: "Texturas Sensoriales", copy: "Deslizamiento sedoso, acabados satinados y mates de larga vestibilidad." },
-                { n: "III.", title: "Ritual Consciente", copy: "Un momento propio cada día: belleza cruelty-free hecha con intención." },
-              ].map((item) => (
-                <li key={item.n}>
-                  <p className="[font-family:var(--font-cormorant),Georgia,serif] text-4xl text-[#B89768]">{item.n}</p>
-                  <h3 className="mt-4 [font-family:var(--font-cormorant),Georgia,serif] text-2xl text-[#FAF8F6]">{item.title}</h3>
-                  <p className="mt-3 text-sm leading-relaxed text-[#FAF8F6]/65">{item.copy}</p>
-                </li>
-              ))}
-            </ul>
-          </Reveal>
-        </section>
+        <Mayoreo products={products} />
       </main>
 
       <footer id="footer" className="border-t border-[#111111]/10 bg-[#FAF8F6]">
@@ -1433,7 +1497,7 @@ export default function Home() {
             <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">Enlaces</p>
             <ul className="mt-4 space-y-3 text-sm text-[#111111]/70">
               <li><a href="#coleccion" className="hover:text-[#111111]">Colección</a></li>
-              <li><a href="#atelier" className="hover:text-[#111111]">Atelier</a></li>
+              <li><a href="#mayoreo" className="hover:text-[#111111]">Mayoreo</a></li>
               <li><a href="/rastreo" className="hover:text-[#111111]">Rastrear pedido</a></li>
             </ul>
           </div>
