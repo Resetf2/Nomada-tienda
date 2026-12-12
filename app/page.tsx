@@ -864,6 +864,8 @@ const CATEGORIAS = [
   { name: "Maquillaje", bg: "#F8F3ED", accent: "#C9A25F" },
   { name: "Labiales", bg: "#FAF3F4", accent: "#B5545C" },
   { name: "Skincare", bg: "#F4F7F5", accent: "#7FA391" },
+  { name: "Cuidado Corporal", bg: "#F7F3EE", accent: "#C4A574" },
+  { name: "Sets y Accesorios", bg: "#F5F4F7", accent: "#9B93B0" },
 ] as const
 
 const normCat = (v: string | null) =>
