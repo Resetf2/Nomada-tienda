@@ -107,6 +107,7 @@ function CuentaModal({ onClose }: { onClose: () => void }) {
   const [pedidos, setPedidos] = useState<CuentaPedido[] | null>(null)
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
+  const [bienvenida, setBienvenida] = useState(false)
 
   const cargar = useCallback(async (t: string) => {
     const r = await fetch("/api/cuenta/pedidos", { headers: { Authorization: `Bearer ${t}` } })
@@ -145,6 +146,7 @@ function CuentaModal({ onClose }: { onClose: () => void }) {
       localStorage.setItem("nomada_cuenta", d.token)
       setToken(d.token)
       setPassword("")
+      if (mode === "registro") setBienvenida(true)
       await cargar(d.token)
     } catch {
       setError("No se pudo conectar. Intenta de nuevo.")
@@ -178,7 +180,22 @@ function CuentaModal({ onClose }: { onClose: () => void }) {
           <button type="button" aria-label="Cerrar" onClick={onClose} className="text-xl leading-none text-[#111111]/60 hover:text-[#111111]">✕</button>
         </div>
 
-        {user ? (
+        {bienvenida && user ? (
+          <div className="mt-6">
+            <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">Bienvenida a NÓMADA.</p>
+            <p className="mt-4 text-[15px] leading-relaxed text-[#111111]/75">
+              Gracias por unirte a nuestra casa. Tu cuenta ya está vinculada a tu WhatsApp ({user.telefono}); desde aquí podrás seguir cada compra y volver a lo que más te gustó.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <button type="button" onClick={onClose} className="bg-[#111111] px-6 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-white transition-all duration-500 hover:bg-[#8B1E24]">
+                Explorar NÓMADA.
+              </button>
+              <button type="button" onClick={() => setBienvenida(false)} className="border-b border-[#111111] px-2 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-[#111111] transition-all duration-500 hover:border-[#B89768] hover:text-[#B89768]">
+                Ver mi cuenta / compras
+              </button>
+            </div>
+          </div>
+        ) : user ? (
           <div className="mt-6">
             <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">Historial de compras</p>
             {pedidos === null ? (
