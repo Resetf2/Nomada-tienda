@@ -1124,12 +1124,12 @@ function mapProducto(row: Record<string, unknown>): Producto {
 }
 
 const CATEGORIAS = [
-  { name: "Todos", bg: "#FAF8F6", accent: "#B89768" },
-  { name: "Maquillaje", bg: "#F8F3ED", accent: "#C9A25F" },
-  { name: "Labiales", bg: "#FAF3F4", accent: "#B5545C" },
-  { name: "Skincare", bg: "#F4F7F5", accent: "#7FA391" },
-  { name: "Cuidado Corporal", bg: "#F7F3EE", accent: "#C4A574" },
-  { name: "Sets y Accesorios", bg: "#F5F4F7", accent: "#9B93B0" },
+  { name: "Todos", bg: "#FAF8F6", accent: "#C5A87E" },
+  { name: "Maquillaje", bg: "#F6ECE3", accent: "#B88A5A" },
+  { name: "Labiales", bg: "#F9EBEF", accent: "#9E4752" },
+  { name: "Skincare", bg: "#EAF2EE", accent: "#5E7D6E" },
+  { name: "Cuidado Corporal", bg: "#F3ECE4", accent: "#A67B5B" },
+  { name: "Sets y Accesorios", bg: "#ECEAF3", accent: "#6D6385" },
 ] as const
 
 const normCat = (v: string | null) =>
@@ -1559,8 +1559,10 @@ function OfertasCarrusel({
   onAdd,
   onDetail,
   bg,
+  accent,
 }: {
   bg: string
+  accent: string
   ofertas: Producto[]
   addedId: string | null
   onAdd: (p: Producto) => void
@@ -1587,8 +1589,8 @@ function OfertasCarrusel({
   return (
     <section
       id="ofertas"
-      className="border-b border-[#E6DFD5] transition-colors duration-500 ease-out"
-      style={{ backgroundColor: bg }}
+      className="border-b transition-colors duration-700 ease-out"
+      style={{ backgroundColor: bg, borderColor: accent }}
     >
       <div className="mx-auto max-w-[1200px] px-6 py-20 sm:py-28">
         <div className="flex items-end justify-between gap-6">
@@ -1909,7 +1911,7 @@ export default function Home() {
 
   return (
     <div
-      className="min-h-screen text-[#111111] transition-colors duration-1000 ease-out"
+      className="min-h-screen text-[#111111] transition-colors duration-700 ease-out"
       style={{ backgroundColor: activeCat.bg }}
     >
       <Navbar
@@ -1944,8 +1946,8 @@ export default function Home() {
             {oferta && (
               <div className="mx-auto w-full max-w-md lg:ml-auto lg:max-w-sm">
                 <div
-                  className="border border-[#D6C7B2] p-5 transition-colors duration-500 ease-out hover:border-[#B89768]"
-                  style={{ backgroundColor: activeCat.bg }}
+                  className="border p-5 transition-colors duration-700 ease-out"
+                  style={{ backgroundColor: activeCat.bg, borderColor: activeCat.accent }}
                 >
                   <div className="relative">
                     {oferta.imagen_url ? (
@@ -2008,6 +2010,7 @@ export default function Home() {
           onAdd={addToCart}
           onDetail={(p) => abrirProducto(productId(p))}
           bg={activeCat.bg}
+          accent={activeCat.accent}
         />
 
         <div className="overflow-hidden bg-[#111111] py-3.5" aria-label="Beneficios de la marca">
