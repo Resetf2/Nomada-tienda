@@ -1516,10 +1516,6 @@ const KIT_INCLUYE = [
 ]
 
 function KitMensual() {
-  const stripe = process.env.NEXT_PUBLIC_STRIPE_SUSCRIPCION_URL
-  const wa = process.env.NEXT_PUBLIC_WHATSAPP_MAYOREO
-  const msg = "Hola NÓMADA, quiero solicitar el Kit Mensual NÓMADA. ¿Me comparten precio y cómo suscribirme?"
-  const href = stripe || (wa ? `https://wa.me/${wa}?text=${encodeURIComponent(msg)}` : null)
   return (
     <section id="kit-mensual" className="border-t border-[#111111]/10 bg-[#F4EFE9]">
       <Reveal className="mx-auto grid max-w-[1200px] gap-12 px-6 py-24 sm:py-32 lg:grid-cols-2 lg:gap-20">
@@ -1531,16 +1527,12 @@ function KitMensual() {
           <p className="mt-5 max-w-md text-[15px] leading-relaxed text-[#111111]/70">
             Una curaduría de belleza y skincare que llega directo a ti cada mes. Descubre piezas nuevas sin buscar, y cancela cuando quieras.
           </p>
-          {href && (
-            <a
-              href={href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-10 inline-flex items-center justify-center bg-[#111111] px-7 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-white transition-all duration-500 lux-ease hover:bg-[#8B1E24]"
-            >
-              {stripe ? "SUSCRIBIRME AL KIT MENSUAL" : "SOLICITAR KIT MENSUAL"}
-            </a>
-          )}
+          <a
+            href="/kit-mensual"
+            className="mt-10 inline-flex items-center justify-center bg-[#111111] px-7 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-white transition-all duration-500 lux-ease hover:bg-[#8B1E24]"
+          >
+            SUSCRIBIRME AL KIT MENSUAL
+          </a>
         </div>
         <div className="border border-[#B89768]/40 bg-[#FAF8F6] p-8">
           <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">Qué incluye la caja</p>
