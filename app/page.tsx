@@ -1827,11 +1827,18 @@ export default function Home() {
     [products],
   )
   // Solo productos marcados es_oferta_semanal con precio_oferta real; sin descuentos inventados.
-  const ofertas = useMemo(
-    () => elegibles.filter((p) => p.es_oferta_semanal && descuentoPct(p) > 0).slice(0, 5),
+  const ofertasTodas = useMemo(
+    () => elegibles.filter((p) => p.es_oferta_semanal && descuentoPct(p) > 0),
     [elegibles],
   )
-  const oferta = ofertas[0] ?? null
+  const ofertas = useMemo(() => ofertasTodas.slice(0, 5), [ofertasTodas])
+  // Prioriza una oferta de la categoría activa; si no hay, la oferta semanal general.
+  const oferta =
+    (categoria !== "Todos"
+      ? ofertasTodas.find((p) => normCat(p.categoria) === normCat(categoria))
+      : null) ??
+    ofertasTodas[0] ??
+    null
 
   const cartCount = useMemo(
     () => cartItems.reduce((sum, item) => sum + item.quantity, 0),
@@ -1928,7 +1935,7 @@ export default function Home() {
               </div>
             </div>
 
-            {oferta && categoria === "Todos" && (
+            {oferta && (
               <div className="mx-auto w-full max-w-md lg:ml-auto lg:max-w-sm">
                 <div className="border border-[#D6C7B2] bg-[#FAF8F6] p-5 transition-colors duration-500 ease-out hover:border-[#B89768]">
                   <div className="relative">
@@ -2004,6 +2011,46 @@ export default function Home() {
         </div>
 
         <section id="coleccion" className="mx-auto max-w-[1200px] px-6 py-24 sm:py-32">
+          {oferta && (
+            <div className="mb-14 flex flex-col gap-4 border border-[#D6C7B2] bg-[#FAF8F6] p-4 transition-colors duration-500 ease-out hover:border-[#B89768] sm:flex-row sm:items-center">
+              <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden border border-[#E6DFD5] bg-[#F5F2EC]">
+                {oferta.imagen_url ? (
+                  <img src={oferta.imagen_url} alt={oferta.Nombre} className="h-full w-full object-cover" />
+                ) : (
+                  <span className="[font-family:var(--font-cormorant),Georgia,serif] text-[11px] tracking-[0.25em] text-[#B89768]">NÓMADA</span>
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] uppercase tracking-[0.22em] text-[#8A6F45]">Oferta de la semana · −{descuentoPct(oferta)}%</p>
+                <p className="mt-1 truncate [font-family:var(--font-cormorant),Georgia,serif] text-xl text-[#111111]">
+                  {oferta.Nombre.replace(/\s*N[ÓO]MADA\s*$/i, "").trim()}
+                </p>
+                <p className="mt-1 flex items-baseline gap-3 text-[13px]">
+                  <s className="text-[#111111]/40">{mxn.format(Number(oferta.Precio))}</s>
+                  <span className="text-[#111111]">{mxn.format(precioFinal(oferta))} MXN</span>
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => abrirProducto(productId(oferta))}
+                  className="border-b border-[#111111] px-1 py-2 text-[11px] uppercase tracking-[0.22em] text-[#111111] transition-all duration-500 ease-out hover:border-[#B89768] hover:text-[#B89768]"
+                >
+                  Ver detalle
+                </button>
+                <button
+                  type="button"
+                  onClick={() => addToCart(oferta)}
+                  aria-live="polite"
+                  className={`px-5 py-3 text-[11px] uppercase tracking-[0.22em] text-white transition-all duration-500 ease-out ${
+                    addedProductId === productId(oferta) ? "bg-[#B89768]" : "bg-[#111111] hover:bg-[#8B1E24]"
+                  }`}
+                >
+                  {addedProductId === productId(oferta) ? "AÑADIDO ✓" : "Agregar"}
+                </button>
+              </div>
+            </div>
+          )}
           <Reveal className="text-center">
             <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">SELECCIÓN CURADA</p>
             <h2 className="mt-3 [font-family:var(--font-cormorant),Georgia,serif] text-4xl text-[#111111] sm:text-5xl">
