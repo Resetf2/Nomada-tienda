@@ -1827,7 +1827,7 @@ export default function Home() {
   const elegibles = useMemo(
     () =>
       products.filter(
-        (p) => p.proveedor === "CJ" && (p.Stock ?? 0) > 0 && Number(p.Precio) > 0 && !!p.imagen_url,
+        (p) => p.proveedor === "CJ" && (p.Stock ?? 0) > 0 && Number(p.Precio) > 0,
       ),
     [products],
   )
@@ -1937,12 +1937,16 @@ export default function Home() {
               <div className="mx-auto w-full max-w-md lg:ml-auto lg:max-w-sm">
                 <div className="border border-[#B89768] bg-white/60 p-4">
                   <div className="relative">
-                    {oferta.imagen_url && (
+                    {oferta.imagen_url ? (
                       <img
                         src={oferta.imagen_url}
                         alt={oferta.Nombre}
                         className="aspect-square w-full object-cover"
                       />
+                    ) : (
+                      <div className="flex aspect-square w-full items-center justify-center bg-[#F1ECE6] [font-family:var(--font-cormorant),Georgia,serif] text-3xl tracking-[0.3em] text-[#B89768]">
+                        NÓMADA
+                      </div>
                     )}
                     <span className="absolute left-3 top-3 bg-[#8B1E24] px-3 py-1.5 text-[10px] font-medium uppercase tracking-[0.22em] text-white">
                       OFERTA DE LA SEMANA · −{descuentoPct(oferta)}%
