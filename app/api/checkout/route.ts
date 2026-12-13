@@ -165,12 +165,12 @@ export async function POST(request: Request) {
     let catalogError: unknown
     ;({ data: catalog, error: catalogError } = await supabase
       .from("productos")
-      .select("id, Nombre, Precio, imagen_url, id_producto_proveedor, precio_oferta, costo_origen")
+      .select("id, Nombre, Precio, imagen_url, id_producto_proveedor, Stock, precio_oferta, costo_origen")
       .in("id", ids))
     if (catalogError) {
       ;({ data: catalog, error: catalogError } = await supabase
         .from("productos")
-        .select("id, Nombre, Precio, imagen_url, id_producto_proveedor")
+        .select("id, Nombre, Precio, imagen_url, id_producto_proveedor, Stock")
         .in("id", ids))
     }
 
@@ -210,6 +210,10 @@ export async function POST(request: Request) {
       (item) => proveedorDe(byId.get(String(item.id))?.id_producto_proveedor) === "CJ",
     )
     if (!todosCJ) {
+      return Response.json({ error: MENSAJE_NO_DISPONIBLE }, { status: 400 })
+    }
+    // Sin stock: no se vende.
+    if (items.some((item) => !(Number(byId.get(String(item.id))?.Stock) > 0))) {
       return Response.json({ error: MENSAJE_NO_DISPONIBLE }, { status: 400 })
     }
     const proveedor = "CJ"

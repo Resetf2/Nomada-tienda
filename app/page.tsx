@@ -1117,7 +1117,7 @@ function mapProducto(row: Record<string, unknown>): Producto {
     orden: ordenValue != null && Number.isFinite(ordenValue) ? ordenValue : null,
     galeria_imagenes: parseGallery(row.galeria_imagenes),
     tipo_piel: row.tipo_piel == null ? null : String(row.tipo_piel),
-    proveedor: "id_producto_proveedor" in row ? proveedorDe(row.id_producto_proveedor) : "CJ",
+    proveedor: proveedorDe(row.id_producto_proveedor),
     es_oferta_semanal: row.es_oferta_semanal === true,
     precio_oferta: row.precio_oferta == null || !(Number(row.precio_oferta) > 0) ? null : Number(row.precio_oferta),
   }
@@ -1797,7 +1797,12 @@ export default function Home() {
         setStatus("error")
         return
       }
-      setProducts((data ?? []).map(mapProducto))
+      // Solo se lista lo comprable: CJ, Stock > 0 y Precio > 0 (Dropi o agotados quedan ocultos).
+      setProducts(
+        (data ?? [])
+          .map(mapProducto)
+          .filter((p) => p.proveedor === "CJ" && (p.Stock ?? 0) > 0 && Number(p.Precio) > 0),
+      )
       setStatus("ready")
     })()
 
