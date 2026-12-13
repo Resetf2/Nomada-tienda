@@ -1558,7 +1558,9 @@ function OfertasCarrusel({
   addedId,
   onAdd,
   onDetail,
+  bg,
 }: {
+  bg: string
   ofertas: Producto[]
   addedId: string | null
   onAdd: (p: Producto) => void
@@ -1583,7 +1585,11 @@ function OfertasCarrusel({
   const arrow =
     "grid size-11 place-items-center border border-[#D6C7B2] text-[#111111] transition-all duration-500 ease-out hover:border-[#B89768] hover:text-[#B89768] disabled:cursor-not-allowed disabled:opacity-30"
   return (
-    <section id="ofertas" className="border-b border-[#E6DFD5] bg-[#F5F2EC]">
+    <section
+      id="ofertas"
+      className="border-b border-[#E6DFD5] transition-colors duration-500 ease-out"
+      style={{ backgroundColor: bg }}
+    >
       <div className="mx-auto max-w-[1200px] px-6 py-20 sm:py-28">
         <div className="flex items-end justify-between gap-6">
           <div>
@@ -1937,7 +1943,10 @@ export default function Home() {
 
             {oferta && (
               <div className="mx-auto w-full max-w-md lg:ml-auto lg:max-w-sm">
-                <div className="border border-[#D6C7B2] bg-[#FAF8F6] p-5 transition-colors duration-500 ease-out hover:border-[#B89768]">
+                <div
+                  className="border border-[#D6C7B2] p-5 transition-colors duration-500 ease-out hover:border-[#B89768]"
+                  style={{ backgroundColor: activeCat.bg }}
+                >
                   <div className="relative">
                     {oferta.imagen_url ? (
                       <img
@@ -1998,6 +2007,7 @@ export default function Home() {
           addedId={addedProductId}
           onAdd={addToCart}
           onDetail={(p) => abrirProducto(productId(p))}
+          bg={activeCat.bg}
         />
 
         <div className="overflow-hidden bg-[#111111] py-3.5" aria-label="Beneficios de la marca">
@@ -2011,46 +2021,6 @@ export default function Home() {
         </div>
 
         <section id="coleccion" className="mx-auto max-w-[1200px] px-6 py-24 sm:py-32">
-          {oferta && (
-            <div className="mb-14 flex flex-col gap-4 border border-[#D6C7B2] bg-[#FAF8F6] p-4 transition-colors duration-500 ease-out hover:border-[#B89768] sm:flex-row sm:items-center">
-              <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden border border-[#E6DFD5] bg-[#F5F2EC]">
-                {oferta.imagen_url ? (
-                  <img src={oferta.imagen_url} alt={oferta.Nombre} className="h-full w-full object-cover" />
-                ) : (
-                  <span className="[font-family:var(--font-cormorant),Georgia,serif] text-[11px] tracking-[0.25em] text-[#B89768]">NÓMADA</span>
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[10px] uppercase tracking-[0.22em] text-[#8A6F45]">Oferta de la semana · −{descuentoPct(oferta)}%</p>
-                <p className="mt-1 truncate [font-family:var(--font-cormorant),Georgia,serif] text-xl text-[#111111]">
-                  {oferta.Nombre.replace(/\s*N[ÓO]MADA\s*$/i, "").trim()}
-                </p>
-                <p className="mt-1 flex items-baseline gap-3 text-[13px]">
-                  <s className="text-[#111111]/40">{mxn.format(Number(oferta.Precio))}</s>
-                  <span className="text-[#111111]">{mxn.format(precioFinal(oferta))} MXN</span>
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => abrirProducto(productId(oferta))}
-                  className="border-b border-[#111111] px-1 py-2 text-[11px] uppercase tracking-[0.22em] text-[#111111] transition-all duration-500 ease-out hover:border-[#B89768] hover:text-[#B89768]"
-                >
-                  Ver detalle
-                </button>
-                <button
-                  type="button"
-                  onClick={() => addToCart(oferta)}
-                  aria-live="polite"
-                  className={`px-5 py-3 text-[11px] uppercase tracking-[0.22em] text-white transition-all duration-500 ease-out ${
-                    addedProductId === productId(oferta) ? "bg-[#B89768]" : "bg-[#111111] hover:bg-[#8B1E24]"
-                  }`}
-                >
-                  {addedProductId === productId(oferta) ? "AÑADIDO ✓" : "Agregar"}
-                </button>
-              </div>
-            </div>
-          )}
           <Reveal className="text-center">
             <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">SELECCIÓN CURADA</p>
             <h2 className="mt-3 [font-family:var(--font-cormorant),Georgia,serif] text-4xl text-[#111111] sm:text-5xl">
