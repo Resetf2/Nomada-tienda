@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto"
 import { getSupabaseAdmin } from "@/lib/supabase-admin"
-import { notificarEventoUnaVez } from "@/lib/notificaciones"
+import { notificarEvento } from "@/lib/notificaciones"
 
 type Body = {
   pedido_id?: string | number
@@ -115,7 +115,7 @@ export async function POST(request: Request) {
 
   const supabase = getSupabaseAdmin()
 
-  const COLS = "id, cliente_nombre, cliente_email, cliente_telefono, historial_envio, paqueteria, numero_guia, url_rastreo"
+  const COLS = "id, proveedor, total, estado, cliente_nombre, cliente_email, cliente_telefono, cliente_telefono_10, historial_envio, paqueteria, numero_guia, url_rastreo"
   const leer = (cols: string) => {
     const q = supabase.from("pedidos").select(cols)
     return (body.numero_guia ? q.eq("numero_guia", body.numero_guia) : q.eq("id", body.pedido_id!)).maybeSingle()
@@ -156,26 +156,30 @@ export async function POST(request: Request) {
     return Response.json({ error: "No se pudo actualizar el pedido." }, { status: 500 })
   }
 
-  // Correo una sola vez por pedido y evento: pago confirmado y guía completa (sin guía vacía).
+  // Avisos una sola vez por pedido y evento (tabla `notificaciones`); solo CJ.
   try {
     const final = {
       id: pedido.id as string | number,
+      proveedor: pedido.proveedor as string | null,
+      total: pedido.total as number | null,
       cliente_nombre: pedido.cliente_nombre as string | null,
       cliente_email: pedido.cliente_email as string | null,
+      cliente_telefono: pedido.cliente_telefono as string | null,
+      cliente_telefono_10: pedido.cliente_telefono_10 as string | null,
       orden_proveedor_id: (pedido.orden_proveedor_id as string | null | undefined) ?? null,
       paqueteria: (update.paqueteria as string | undefined) ?? (pedido.paqueteria as string | null),
       numero_guia: (update.numero_guia as string | undefined) ?? (pedido.numero_guia as string | null),
       url_rastreo: (update.url_rastreo as string | undefined) ?? (pedido.url_rastreo as string | null),
     }
-    let h = update.historial_envio as unknown[]
-    if (estado?.db === "pagado") {
-      h = (await notificarEventoUnaVez(supabase, final, "pagado", h)).historial
+    const nuevo = estado?.db
+    if (nuevo === "pagado") await notificarEvento(supabase, final, "pagado")
+    if ((nuevo === "preparacion" || nuevo === "en_preparacion") && final.orden_proveedor_id) {
+      await notificarEvento(supabase, final, "en_preparacion")
     }
-    if (final.paqueteria && final.numero_guia) {
-      await notificarEventoUnaVez(supabase, final, "guia", h)
-    }
+    if (final.paqueteria && final.numero_guia) await notificarEvento(supabase, final, "guia")
+    if (nuevo === "entregado") await notificarEvento(supabase, final, "entregado")
   } catch (error) {
-    console.error("Notificación por correo no bloqueó el tracking webhook:", error)
+    console.error("Avisos al cliente no bloquearon el tracking webhook:", error)
   }
 
   try {
