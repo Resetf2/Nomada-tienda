@@ -11,6 +11,7 @@ import {
 import { createPortal } from "react-dom"
 import { supabase } from "@/lib/supabase"
 import AsesorBelleza from "@/components/AsesorBelleza"
+import { MENSAJE_CARRITO_MIXTO, proveedorDe, type Proveedor } from "@/lib/proveedor"
 
 const links = [
   { label: "Colección", href: "#coleccion" },
@@ -29,6 +30,7 @@ type Producto = {
   orden: number | null
   galeria_imagenes: string[]
   tipo_piel: string | null
+  proveedor: Proveedor
 }
 
 type CartItem = {
@@ -37,6 +39,7 @@ type CartItem = {
   price: number
   image: string | null
   quantity: number
+  proveedor: Proveedor
 }
 
 const mxn = new Intl.NumberFormat("es-MX", {
@@ -500,6 +503,8 @@ function CartDrawer({
   onRemove: (id: string) => void
 }) {
   const [closing, setClosing] = useState(false)
+  const esMixto = new Set(items.map((i) => i.proveedor)).size > 1
+  const soloCJ = items.length > 0 && items.every((i) => i.proveedor === "CJ")
   const [step, setStep] = useState<"cart" | "checkout">("cart")
   const [form, setForm] = useState<CheckoutForm>(emptyCheckoutForm)
   const [checkoutError, setCheckoutError] = useState<string | null>(null)
@@ -996,13 +1001,23 @@ function CartDrawer({
           <p className="mt-3 text-[12px] leading-relaxed text-[#111111]/50">
             Envío cortesía en compras desde $999 MXN.
           </p>
+          {soloCJ ? (
+            <p className="mt-3 border-t border-[#B89768]/30 pt-3 text-[12px] italic leading-relaxed text-[#B89768]">
+              Edición Importada · Despacho Directo de Origen — Piezas exclusivas seleccionadas de nuestras casas aliadas en EE. UU. y Asia, enviadas directamente desde origen.
+            </p>
+          ) : null}
+          {esMixto ? (
+            <p role="alert" className="mt-3 text-[12px] leading-relaxed text-[#8B1E24]">
+              {MENSAJE_CARRITO_MIXTO}
+            </p>
+          ) : null}
 
           {step === "checkout" ? (
             <div className="mt-5 space-y-3">
               <button
                 type="submit"
                 form="checkout-form"
-                disabled={checkoutLoading || items.length === 0}
+                disabled={checkoutLoading || items.length === 0 || esMixto}
                 className="w-full bg-[#111111] px-4 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-white transition-all duration-500 lux-ease hover:bg-[#8B1E24] disabled:cursor-not-allowed disabled:bg-[#111111]/25 disabled:hover:bg-[#111111]/25"
               >
                 {checkoutLoading ? "Redirigiendo…" : "Proceder al pago"}
@@ -1022,7 +1037,7 @@ function CartDrawer({
           ) : (
             <button
               type="button"
-              disabled={items.length === 0}
+              disabled={items.length === 0 || esMixto}
               onClick={() => {
                 setCheckoutError(null)
                 setStep("checkout")
@@ -1074,6 +1089,7 @@ function mapProducto(row: Record<string, unknown>): Producto {
     orden: ordenValue != null && Number.isFinite(ordenValue) ? ordenValue : null,
     galeria_imagenes: parseGallery(row.galeria_imagenes),
     tipo_piel: row.tipo_piel == null ? null : String(row.tipo_piel),
+    proveedor: proveedorDe(row.id_producto_proveedor),
   }
 }
 
@@ -1537,10 +1553,19 @@ export default function Home() {
 
     supabase
       .from("productos")
-      .select("id, Nombre, Beneficio, Precio, imagen_url, Stock, categoria, orden, galeria_imagenes, tipo_piel")
+      .select("id, Nombre, Beneficio, Precio, imagen_url, Stock, categoria, orden, galeria_imagenes, tipo_piel, id_producto_proveedor")
       .order("orden", { ascending: true })
       .order("id", { ascending: true })
-      .then(({ data, error }) => {
+      .then(async (res) => {
+        let { data, error } = res as { data: Record<string, unknown>[] | null; error: unknown }
+        if (error) {
+          // Si la columna del proveedor no es legible, carga el catálogo sin ella.
+          ;({ data, error } = await supabase
+            .from("productos")
+            .select("id, Nombre, Beneficio, Precio, imagen_url, Stock, categoria, orden, galeria_imagenes, tipo_piel")
+            .order("orden", { ascending: true })
+            .order("id", { ascending: true }))
+        }
         if (cancelled) return
         if (error) {
           console.error("Error de Supabase al leer productos:", error)
@@ -1594,6 +1619,7 @@ export default function Home() {
           price: Number.isFinite(price) ? price : 0,
           image: product.imagen_url,
           quantity: 1,
+          proveedor: product.proveedor,
         },
       ]
     })

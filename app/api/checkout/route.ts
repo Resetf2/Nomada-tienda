@@ -1,5 +1,6 @@
 import { getSupabaseAdmin } from "@/lib/supabase-admin"
 import Stripe from "stripe"
+import { MENSAJE_CARRITO_MIXTO, proveedorDe } from "@/lib/proveedor"
 
 type CheckoutItem = {
   id: string
@@ -159,7 +160,7 @@ export async function POST(request: Request) {
     const supabase = getSupabaseAdmin()
     const { data: catalog, error: catalogError } = await supabase
       .from("productos")
-      .select("id, Nombre, Precio, imagen_url")
+      .select("id, Nombre, Precio, imagen_url, id_producto_proveedor")
       .in("id", items.map((item) => item.id))
 
     if (catalogError) {
@@ -193,6 +194,14 @@ export async function POST(request: Request) {
       )
     }
 
+    const proveedores = new Set(
+      items.map((item) => proveedorDe(byId.get(String(item.id))?.id_producto_proveedor)),
+    )
+    if (proveedores.size > 1) {
+      return Response.json({ error: MENSAJE_CARRITO_MIXTO }, { status: 400 })
+    }
+    const proveedor = [...proveedores][0]
+
     const total = normalizedItems.reduce(
       (sum, item) => sum + item.price * item.quantity,
       0,
@@ -214,6 +223,7 @@ export async function POST(request: Request) {
       productos: normalizedItems,
       total,
       estado: "pendiente",
+      proveedor,
     }
     let { data: pedido, error: orderError } = await supabase
       .from("pedidos")
