@@ -1589,9 +1589,9 @@ function OfertasCarrusel({
   if (ofertas.length === 0) return null
 
   const arrow =
-    "grid size-11 place-items-center border border-[#111111]/25 text-[#111111] transition-all duration-500 hover:border-[#B89768] hover:text-[#B89768] disabled:cursor-not-allowed disabled:opacity-30"
+    "grid size-11 place-items-center border border-[#D6C7B2] text-[#111111] transition-all duration-500 ease-out hover:border-[#B89768] hover:text-[#B89768] disabled:cursor-not-allowed disabled:opacity-30"
   return (
-    <section id="ofertas" className="border-b border-[#111111]/10">
+    <section id="ofertas" className="border-b border-[#E6DFD5] bg-[#F5F2EC]">
       <div className="mx-auto max-w-[1200px] px-6 py-20 sm:py-28">
         <div className="flex items-end justify-between gap-6">
           <div>
@@ -1630,7 +1630,7 @@ function OfertasCarrusel({
                   <button
                     type="button"
                     onClick={() => onDetail(p)}
-                    className="relative block aspect-[3/4] w-full overflow-hidden bg-[#ECE7E1]"
+                    className="relative block aspect-[3/4] w-full overflow-hidden border border-[#E6DFD5] bg-[#FAF8F6]"
                   >
                     {p.imagen_url && (
                       <img
@@ -1639,18 +1639,21 @@ function OfertasCarrusel({
                         className="h-full w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-1 group-hover:scale-105"
                       />
                     )}
-                    <span className="absolute left-3 top-3 bg-[#8B1E24] px-2.5 py-1 text-[10px] uppercase tracking-[0.22em] text-white">−{descuentoPct(p)}%</span>
+                    {!p.imagen_url && (
+                      <span className="absolute inset-0 grid place-items-center [font-family:var(--font-cormorant),Georgia,serif] text-2xl tracking-[0.3em] text-[#B89768]">NÓMADA</span>
+                    )}
+                    <span className="absolute left-3 top-3 border border-[#D6C7B2] bg-[#FAF8F6]/90 px-2.5 py-1 text-[10px] uppercase tracking-[0.22em] text-[#8A6F45]">−{descuentoPct(p)}%</span>
                   </button>
-                  <h3 className="mt-5 [font-family:var(--font-cormorant),Georgia,serif] text-2xl leading-snug text-[#111111]">{p.Nombre}</h3>
+                  <h3 className="mt-5 [font-family:var(--font-cormorant),Georgia,serif] text-2xl font-normal leading-snug text-[#111111]">{p.Nombre}</h3>
                   <p className="mt-3 flex items-baseline gap-3">
-                    <s className="text-[13px] text-[#111111]/45">{mxn.format(Number(p.Precio))}</s>
-                    <span className="text-[13px] uppercase tracking-[0.2em] text-[#8B1E24]">{mxn.format(precio)} MXN</span>
+                    <s className="text-[13px] text-[#111111]/40">{mxn.format(Number(p.Precio))}</s>
+                    <span className="text-[13px] uppercase tracking-[0.2em] text-[#111111]">{mxn.format(precio)} MXN</span>
                   </p>
                   <div className="mt-5 flex gap-2">
                     <button
                       type="button"
                       onClick={() => onDetail(p)}
-                      className="flex-1 border border-[#111111]/25 px-3 py-3 text-[11px] uppercase tracking-[0.22em] text-[#111111] transition-all duration-500 hover:border-[#B89768] hover:text-[#B89768]"
+                      className="flex-1 border border-[#D6C7B2] px-3 py-3 text-[11px] uppercase tracking-[0.22em] text-[#111111] transition-all duration-500 ease-out hover:border-[#B89768] hover:text-[#B89768]"
                     >
                       Ver detalle
                     </button>
@@ -1933,9 +1936,9 @@ export default function Home() {
               </div>
             </div>
 
-            {oferta && categoria === "Todos" && !selectedId && (
+            {oferta && categoria === "Todos" && (
               <div className="mx-auto w-full max-w-md lg:ml-auto lg:max-w-sm">
-                <div className="border border-[#B89768] bg-white/60 p-4">
+                <div className="border border-[#D6C7B2] bg-[#FAF8F6] p-5 transition-colors duration-500 ease-out hover:border-[#B89768]">
                   <div className="relative">
                     {oferta.imagen_url ? (
                       <img
@@ -1944,20 +1947,20 @@ export default function Home() {
                         className="aspect-square w-full object-cover"
                       />
                     ) : (
-                      <div className="flex aspect-square w-full items-center justify-center bg-[#F1ECE6] [font-family:var(--font-cormorant),Georgia,serif] text-3xl tracking-[0.3em] text-[#B89768]">
+                      <div className="flex aspect-square w-full items-center justify-center bg-[#F5F2EC] [font-family:var(--font-cormorant),Georgia,serif] text-3xl tracking-[0.3em] text-[#B89768]">
                         NÓMADA
                       </div>
                     )}
-                    <span className="absolute left-3 top-3 bg-[#8B1E24] px-3 py-1.5 text-[10px] font-medium uppercase tracking-[0.22em] text-white">
-                      OFERTA DE LA SEMANA · −{descuentoPct(oferta)}%
+                    <span className="absolute left-3 top-3 border border-[#D6C7B2] bg-[#FAF8F6]/90 px-3 py-1.5 text-[10px] font-normal uppercase tracking-[0.22em] text-[#8A6F45]">
+                      Oferta de la semana · −{descuentoPct(oferta)}%
                     </span>
                   </div>
-                  <h2 className="mt-4 [font-family:var(--font-cormorant),Georgia,serif] text-2xl leading-tight text-[#111111]">
+                  <h2 className="mt-5 [font-family:var(--font-cormorant),Georgia,serif] text-2xl font-normal leading-tight text-[#111111]">
                     {oferta.Nombre.replace(/\s*N[ÓO]MADA\s*$/i, "").trim()}
                   </h2>
                   <p className="mt-2 flex items-baseline gap-3">
-                    <s className="text-[14px] text-[#111111]/45">{mxn.format(Number(oferta.Precio))} MXN</s>
-                    <span className="[font-family:var(--font-cormorant),Georgia,serif] text-3xl text-[#8B1E24]">
+                    <s className="text-[14px] text-[#111111]/40">{mxn.format(Number(oferta.Precio))} MXN</s>
+                    <span className="[font-family:var(--font-cormorant),Georgia,serif] text-3xl text-[#111111]">
                       {mxn.format(precioFinal(oferta))} MXN
                     </span>
                   </p>
@@ -1981,7 +1984,7 @@ export default function Home() {
                     </button>
                   </div>
                   {ofertas.length > 1 && (
-                    <p className="mt-3 text-[11px] uppercase tracking-[0.18em] text-[#111111]/50">
+                    <p className="mt-4 border-t border-[#E6DFD5] pt-3 text-[11px] uppercase tracking-[0.18em] text-[#111111]/45">
                       +{ofertas.length - 1} ofertas más · ver carrusel abajo
                     </p>
                   )}
