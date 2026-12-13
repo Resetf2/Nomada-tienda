@@ -217,6 +217,9 @@ export default function RastreoPage() {
         {pedido && (
           <section className="mt-14" aria-live="polite">
             <p className={labelClass}>Pedido #{String(pedido.id)}</p>
+            {etapa === 0 && (
+              <p className="mt-3 text-sm text-[#8B1E24]">Pendiente de pago</p>
+            )}
 
             <ol className="mt-6 grid grid-cols-4 gap-2">
               {etapas.map((nombre, i) => {

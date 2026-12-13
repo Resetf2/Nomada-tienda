@@ -1,6 +1,6 @@
 import { getSupabaseAdmin } from "@/lib/supabase-admin"
 import Stripe from "stripe"
-import { MENSAJE_CARRITO_MIXTO, proveedorDe } from "@/lib/proveedor"
+import { MENSAJE_NO_DISPONIBLE, proveedorDe } from "@/lib/proveedor"
 
 type CheckoutItem = {
   id: string
@@ -194,13 +194,14 @@ export async function POST(request: Request) {
       )
     }
 
-    const proveedores = new Set(
-      items.map((item) => proveedorDe(byId.get(String(item.id))?.id_producto_proveedor)),
+    // Solo se vende catálogo CJ: cualquier ítem no CJ (o mezcla) se rechaza.
+    const todosCJ = items.every(
+      (item) => proveedorDe(byId.get(String(item.id))?.id_producto_proveedor) === "CJ",
     )
-    if (proveedores.size > 1) {
-      return Response.json({ error: MENSAJE_CARRITO_MIXTO }, { status: 400 })
+    if (!todosCJ) {
+      return Response.json({ error: MENSAJE_NO_DISPONIBLE }, { status: 400 })
     }
-    const proveedor = [...proveedores][0]
+    const proveedor = "CJ"
 
     const total = normalizedItems.reduce(
       (sum, item) => sum + item.price * item.quantity,

@@ -11,7 +11,7 @@ import {
 import { createPortal } from "react-dom"
 import { supabase } from "@/lib/supabase"
 import AsesorBelleza from "@/components/AsesorBelleza"
-import { MENSAJE_CARRITO_MIXTO, proveedorDe, type Proveedor } from "@/lib/proveedor"
+import { MENSAJE_CARRITO_MIXTO, MENSAJE_NO_DISPONIBLE, proveedorDe, type Proveedor } from "@/lib/proveedor"
 
 const links = [
   { label: "Colección", href: "#coleccion" },
@@ -30,7 +30,7 @@ type Producto = {
   orden: number | null
   galeria_imagenes: string[]
   tipo_piel: string | null
-  proveedor: Proveedor
+  proveedor: Proveedor | null
 }
 
 type CartItem = {
@@ -39,7 +39,7 @@ type CartItem = {
   price: number
   image: string | null
   quantity: number
-  proveedor: Proveedor
+  proveedor: Proveedor | null
 }
 
 const mxn = new Intl.NumberFormat("es-MX", {
@@ -503,8 +503,9 @@ function CartDrawer({
   onRemove: (id: string) => void
 }) {
   const [closing, setClosing] = useState(false)
-  const esMixto = new Set(items.map((i) => i.proveedor)).size > 1
+  const hayCJ = items.some((i) => i.proveedor === "CJ")
   const soloCJ = items.length > 0 && items.every((i) => i.proveedor === "CJ")
+  const esMixto = items.length > 0 && !soloCJ
   const [step, setStep] = useState<"cart" | "checkout">("cart")
   const [form, setForm] = useState<CheckoutForm>(emptyCheckoutForm)
   const [checkoutError, setCheckoutError] = useState<string | null>(null)
@@ -1008,7 +1009,7 @@ function CartDrawer({
           ) : null}
           {esMixto ? (
             <p role="alert" className="mt-3 text-[12px] leading-relaxed text-[#8B1E24]">
-              {MENSAJE_CARRITO_MIXTO}
+              {hayCJ ? MENSAJE_CARRITO_MIXTO : MENSAJE_NO_DISPONIBLE}
             </p>
           ) : null}
 
@@ -1089,7 +1090,7 @@ function mapProducto(row: Record<string, unknown>): Producto {
     orden: ordenValue != null && Number.isFinite(ordenValue) ? ordenValue : null,
     galeria_imagenes: parseGallery(row.galeria_imagenes),
     tipo_piel: row.tipo_piel == null ? null : String(row.tipo_piel),
-    proveedor: proveedorDe(row.id_producto_proveedor),
+    proveedor: "id_producto_proveedor" in row ? proveedorDe(row.id_producto_proveedor) : "CJ",
   }
 }
 

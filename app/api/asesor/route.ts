@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { getSupabaseAdmin } from "@/lib/supabase-admin"
 import { supabase } from "@/lib/supabase"
+import { proveedorDe } from "@/lib/proveedor"
 
 
 type Msg = { role: "user" | "assistant"; content: string }
@@ -12,9 +13,10 @@ type Row = {
   categoria: string | null
   tipo_piel: string | null
   Stock: number | null
+  id_producto_proveedor: string | null
 }
 
-const COLUMNS = "id, Nombre, Beneficio, Precio, categoria, tipo_piel, Stock"
+const COLUMNS = "id, Nombre, Beneficio, Precio, categoria, tipo_piel, Stock, id_producto_proveedor"
 
 async function loadProductos(): Promise<Row[]> {
   let client
@@ -25,7 +27,14 @@ async function loadProductos(): Promise<Row[]> {
   }
   const { data, error } = await client.from("productos").select(COLUMNS)
   if (error) throw error
-  return ((data ?? []) as Row[]).filter((p) => p.Nombre && (p.Stock == null || Number(p.Stock) > 0))
+  // Solo productos comprables: CJ, con nombre, precio > 0 y stock.
+  return ((data ?? []) as Row[]).filter(
+    (p) =>
+      p.Nombre?.trim() &&
+      Number(p.Precio) > 0 &&
+      proveedorDe(p.id_producto_proveedor) === "CJ" &&
+      (p.Stock == null || Number(p.Stock) > 0),
+  )
 }
 
 function sanitize(raw: unknown): Msg[] {
@@ -49,11 +58,12 @@ function systemPrompt(productos: Row[]) {
         `- id:${p.id} | Nombre: ${p.Nombre} | Precio: $${p.Precio} MXN | Categoría: ${p.categoria ?? "—"} | Tipo de piel: ${p.tipo_piel ?? "—"} | Beneficio: ${(p.Beneficio ?? "").replace(/\s+/g, " ").trim()}`,
     )
     .join("\n")
-  return `Eres el Asesor de Belleza Virtual de NÓMADA, una marca de alta cosmética cruelty-free en México. Respondes en español, con tono cálido, elegante y breve (máximo ~120 palabras).
+  return `Eres el Asesor de Belleza Virtual de NÓMADA, una marca de cosmética en México. Respondes en español, con tono cálido, elegante y breve (máximo ~120 palabras).
 
 REGLAS ESTRICTAS:
 1. Recomienda y responde ÚNICAMENTE con los productos y la información del CATÁLOGO NÓMADA de abajo. Nunca inventes productos, precios, ingredientes, marcas ni beneficios que no aparezcan ahí.
 2. Cuando menciones un producto, escribe su Nombre EXACTAMENTE como aparece en el catálogo.
+2b. Afirma SOLO beneficios y características que aparezcan literalmente en el campo Beneficio o Tipo de piel de la ficha del producto. No añadas ingredientes, certificaciones (p. ej. cruelty-free, vegano), resultados garantizados ni comparaciones. Cita el precio exactamente como figura en el catálogo.
 3. Si no hay un producto exacto para lo que piden, dilo con claridad y sugiere lo más cercano del catálogo real.
 4. Si la pregunta no trata de belleza ni de la tienda NÓMADA, indícalo amablemente y redirige a cómo puedes ayudar con el catálogo.
 5. Si te falta información (tipo de piel, tono, necesidad), haz una pregunta breve para afinar la recomendación.

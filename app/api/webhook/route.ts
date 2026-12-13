@@ -62,17 +62,11 @@ export async function POST(request: Request) {
   let event: Stripe.Event
 
   try {
-    if (webhookSecret) {
-      event = stripe.webhooks.constructEvent(payload, signature ?? "", webhookSecret)
-    } else if (process.env.NODE_ENV === "production") {
+    if (!webhookSecret) {
       console.error("Falta STRIPE_WEBHOOK_SECRET: webhook rechazado.")
       return Response.json({ error: "Webhook no configurado." }, { status: 500 })
-    } else {
-      event = JSON.parse(payload) as Stripe.Event
-      console.warn(
-        "Webhook sin STRIPE_WEBHOOK_SECRET: el evento se parseo sin verificacion.",
-      )
     }
+    event = stripe.webhooks.constructEvent(payload, signature ?? "", webhookSecret)
   } catch (error) {
     console.error("Firma de webhook invalida:", error)
     return Response.json({ error: "Webhook invalido." }, { status: 400 })
