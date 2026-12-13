@@ -1,6 +1,16 @@
 import { getSupabaseAdmin } from "@/lib/supabase-admin"
 
+// Límite por IP (en memoria): 15 intentos/minuto contra enumeración de pedidos.
+const intentos = new Map<string, { n: number; t: number }>()
+
 export async function POST(request: Request) {
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local"
+  const ahora = Date.now()
+  const h = intentos.get(ip)
+  if (!h || ahora - h.t > 60_000) intentos.set(ip, { n: 1, t: ahora })
+  else if (++h.n > 15) {
+    return Response.json({ error: "Demasiados intentos. Espera un minuto." }, { status: 429 })
+  }
   const { id, metodo, email, telefono } = (await request.json().catch(() => ({}))) as {
     id?: string
     metodo?: "email" | "telefono"

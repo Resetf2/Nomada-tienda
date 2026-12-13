@@ -31,6 +31,8 @@ type Producto = {
   galeria_imagenes: string[]
   tipo_piel: string | null
   proveedor: Proveedor | null
+  es_oferta_semanal: boolean
+  precio_oferta: number | null
 }
 
 type CartItem = {
@@ -48,9 +50,34 @@ const mxn = new Intl.NumberFormat("es-MX", {
   maximumFractionDigits: 0,
 })
 
+/** Precio vigente: la oferta solo cuenta si es menor al de lista (el servidor revalida el piso rentable). */
+function precioFinal(p: Producto) {
+  const lista = Number(p.Precio)
+  return p.precio_oferta != null && p.precio_oferta < lista ? p.precio_oferta : lista
+}
+function descuentoPct(p: Producto) {
+  const lista = Number(p.Precio)
+  return p.precio_oferta != null && p.precio_oferta < lista ? Math.round((1 - p.precio_oferta / lista) * 100) : 0
+}
+
 function productId(product: Producto) {
   if (product.id) return product.id
   return `${product.Nombre}::${product.Precio}::${product.imagen_url ?? ""}`
+}
+
+/** Registra vista/clic en servidor; una vez por pestaña y producto. Nunca bloquea la UI. */
+function trackProducto(id: string, tipo: "vista" | "clic") {
+  try {
+    const k = `m_${tipo}_${id}`
+    if (sessionStorage.getItem(k)) return
+    sessionStorage.setItem(k, "1")
+    void fetch("/api/metricas", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, tipo }),
+      keepalive: true,
+    }).catch(() => {})
+  } catch {}
 }
 
 function digitsOnly(value: string) {
@@ -1091,6 +1118,8 @@ function mapProducto(row: Record<string, unknown>): Producto {
     galeria_imagenes: parseGallery(row.galeria_imagenes),
     tipo_piel: row.tipo_piel == null ? null : String(row.tipo_piel),
     proveedor: "id_producto_proveedor" in row ? proveedorDe(row.id_producto_proveedor) : "CJ",
+    es_oferta_semanal: row.es_oferta_semanal === true,
+    precio_oferta: row.precio_oferta == null || !(Number(row.precio_oferta) > 0) ? null : Number(row.precio_oferta),
   }
 }
 
@@ -1479,6 +1508,186 @@ function Mayoreo({ products, costos }: { products: Producto[]; costos: CostosMap
   )
 }
 
+const KIT_INCLUYE = [
+  "3 a 4 piezas de belleza y skincare, curadas cada mes",
+  "Selección distinta cada mes: la caja rota con la curaduría",
+  "Envío incluido, directo a tu puerta",
+  "Cancelación simple cuando quieras",
+]
+
+function KitMensual() {
+  const stripe = process.env.NEXT_PUBLIC_STRIPE_SUSCRIPCION_URL
+  const wa = process.env.NEXT_PUBLIC_WHATSAPP_MAYOREO
+  const msg = "Hola NÓMADA, quiero solicitar el Kit Mensual NÓMADA. ¿Me comparten precio y cómo suscribirme?"
+  const href = stripe || (wa ? `https://wa.me/${wa}?text=${encodeURIComponent(msg)}` : null)
+  return (
+    <section id="kit-mensual" className="border-t border-[#111111]/10 bg-[#F4EFE9]">
+      <Reveal className="mx-auto grid max-w-[1200px] gap-12 px-6 py-24 sm:py-32 lg:grid-cols-2 lg:gap-20">
+        <div>
+          <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">Suscripción mensual</p>
+          <h2 className="mt-4 [font-family:var(--font-cormorant),Georgia,serif] text-4xl leading-tight text-[#111111] sm:text-5xl">
+            Kit Mensual NÓMADA<span className="text-[#B89768]">.</span>
+          </h2>
+          <p className="mt-5 max-w-md text-[15px] leading-relaxed text-[#111111]/70">
+            Una curaduría de belleza y skincare que llega directo a ti cada mes. Descubre piezas nuevas sin buscar, y cancela cuando quieras.
+          </p>
+          {href && (
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-10 inline-flex items-center justify-center bg-[#111111] px-7 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-white transition-all duration-500 lux-ease hover:bg-[#8B1E24]"
+            >
+              {stripe ? "SUSCRIBIRME AL KIT MENSUAL" : "SOLICITAR KIT MENSUAL"}
+            </a>
+          )}
+        </div>
+        <div className="border border-[#B89768]/40 bg-[#FAF8F6] p-8">
+          <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">Qué incluye la caja</p>
+          <ul className="mt-5 space-y-3">
+            {KIT_INCLUYE.map((t) => (
+              <li key={t} className="flex gap-3 text-[15px] leading-relaxed text-[#111111]/80">
+                <span aria-hidden="true" className="text-[#B89768]">✦</span>
+                {t}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-8 border-t border-[#111111]/10 pt-6 [font-family:var(--font-cormorant),Georgia,serif] text-2xl text-[#111111]">
+            $799 MXN al mes · envío incluido
+          </p>
+        </div>
+      </Reveal>
+    </section>
+  )
+}
+
+function OfertasCarrusel({
+  ofertas,
+  addedId,
+  onAdd,
+  onDetail,
+}: {
+  ofertas: Producto[]
+  addedId: string | null
+  onAdd: (p: Producto) => void
+  onDetail: (p: Producto) => void
+}) {
+  const [index, setIndex] = useState(0)
+  const [perView, setPerView] = useState(1)
+  const touchX = useRef<number | null>(null)
+
+  useEffect(() => {
+    const calc = () => setPerView(window.innerWidth >= 1024 ? 3 : window.innerWidth >= 640 ? 2 : 1)
+    calc()
+    window.addEventListener("resize", calc)
+    return () => window.removeEventListener("resize", calc)
+  }, [])
+
+  const max = Math.max(0, ofertas.length - perView)
+  const pos = Math.min(index, max)
+  const go = (d: number) => setIndex(Math.min(max, Math.max(0, pos + d)))
+  if (ofertas.length === 0) return null
+
+  const arrow =
+    "grid size-11 place-items-center border border-[#111111]/25 text-[#111111] transition-all duration-500 hover:border-[#B89768] hover:text-[#B89768] disabled:cursor-not-allowed disabled:opacity-30"
+  return (
+    <section id="ofertas" className="border-b border-[#111111]/10">
+      <div className="mx-auto max-w-[1200px] px-6 py-20 sm:py-28">
+        <div className="flex items-end justify-between gap-6">
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">Ofertas</p>
+            <h2 className="mt-3 [font-family:var(--font-cormorant),Georgia,serif] text-4xl text-[#111111] sm:text-5xl">
+              Ofertas de la semana
+            </h2>
+          </div>
+          <div className="flex gap-2">
+            <button type="button" aria-label="Ofertas anteriores" onClick={() => go(-1)} disabled={pos === 0} className={arrow}>←</button>
+            <button type="button" aria-label="Más ofertas" onClick={() => go(1)} disabled={pos >= max} className={arrow}>→</button>
+          </div>
+        </div>
+
+        <div
+          className="mt-10 overflow-hidden"
+          onTouchStart={(e) => {
+            touchX.current = e.touches[0].clientX
+          }}
+          onTouchEnd={(e) => {
+            if (touchX.current == null) return
+            const dx = e.changedTouches[0].clientX - touchX.current
+            touchX.current = null
+            if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1)
+          }}
+        >
+          <ul
+            className="flex transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            style={{ transform: `translateX(-${(pos * 100) / perView}%)` }}
+          >
+            {ofertas.map((p) => {
+              const id = productId(p)
+              const precio = precioFinal(p)
+              return (
+                <li key={id} className="group shrink-0 px-3" style={{ width: `${100 / perView}%` }}>
+                  <button
+                    type="button"
+                    onClick={() => onDetail(p)}
+                    className="relative block aspect-[3/4] w-full overflow-hidden bg-[#ECE7E1]"
+                  >
+                    {p.imagen_url && (
+                      <img
+                        src={p.imagen_url}
+                        alt={p.Nombre}
+                        className="h-full w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-1 group-hover:scale-105"
+                      />
+                    )}
+                    <span className="absolute left-3 top-3 bg-[#8B1E24] px-2.5 py-1 text-[10px] uppercase tracking-[0.22em] text-white">−{descuentoPct(p)}%</span>
+                  </button>
+                  <h3 className="mt-5 [font-family:var(--font-cormorant),Georgia,serif] text-2xl leading-snug text-[#111111]">{p.Nombre}</h3>
+                  <p className="mt-3 flex items-baseline gap-3">
+                    <s className="text-[13px] text-[#111111]/45">{mxn.format(Number(p.Precio))}</s>
+                    <span className="text-[13px] uppercase tracking-[0.2em] text-[#8B1E24]">{mxn.format(precio)} MXN</span>
+                  </p>
+                  <div className="mt-5 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onDetail(p)}
+                      className="flex-1 border border-[#111111]/25 px-3 py-3 text-[11px] uppercase tracking-[0.22em] text-[#111111] transition-all duration-500 hover:border-[#B89768] hover:text-[#B89768]"
+                    >
+                      Ver detalle
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onAdd(p)}
+                      aria-live="polite"
+                      className={`flex-1 px-3 py-3 text-[11px] uppercase tracking-[0.22em] text-white transition-all duration-500 ${
+                        addedId === id ? "bg-[#B89768]" : "bg-[#111111] hover:bg-[#8B1E24]"
+                      }`}
+                    >
+                      {addedId === id ? "AÑADIDO ✓" : "Agregar"}
+                    </button>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+
+        <div className="mt-8 flex justify-center gap-2" role="group" aria-label="Posición">
+          {Array.from({ length: max + 1 }, (_, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-label={`Ir a la posición ${i + 1}`}
+              aria-current={i === pos}
+              onClick={() => setIndex(i)}
+              className={`h-1.5 transition-all duration-700 ${i === pos ? "w-8 bg-[#B89768]" : "w-3 bg-[#111111]/20"}`}
+            />
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
 export default function Home() {
   const [isCartOpen, setIsCartOpen] = useState(false)
   const [cartItems, setCartItems] = useState<CartItem[]>([])
@@ -1498,6 +1707,15 @@ export default function Home() {
   useEffect(() => {
     if (!selectedId) return
     document.getElementById("coleccion")?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }, [selectedId])
+
+  const abrirProducto = (id: string) => {
+    trackProducto(id, "clic")
+    setSelectedId(id)
+  }
+
+  useEffect(() => {
+    if (selectedId) trackProducto(selectedId, "vista")
   }, [selectedId])
 
   const selectCategoria = (c: string) => {
@@ -1552,31 +1770,36 @@ export default function Home() {
         if (!cancelled && rows) setCostos(parseCostos(rows))
       })
 
-    supabase
-      .from("productos")
-      .select("id, Nombre, Beneficio, Precio, imagen_url, Stock, categoria, orden, galeria_imagenes, tipo_piel, id_producto_proveedor")
-      .order("orden", { ascending: true })
-      .order("id", { ascending: true })
-      .then(async (res) => {
-        let { data, error } = res as { data: Record<string, unknown>[] | null; error: unknown }
-        if (error) {
-          // Si la columna del proveedor no es legible, carga el catálogo sin ella.
-          ;({ data, error } = await supabase
-            .from("productos")
-            .select("id, Nombre, Beneficio, Precio, imagen_url, Stock, categoria, orden, galeria_imagenes, tipo_piel")
-            .order("orden", { ascending: true })
-            .order("id", { ascending: true }))
-        }
-        if (cancelled) return
-        if (error) {
-          console.error("Error de Supabase al leer productos:", error)
-          setStatus("error")
-          return
-        }
-        const rows = (data ?? []) as Record<string, unknown>[]
-        setProducts(rows.map(mapProducto))
-        setStatus("ready")
-      })
+    const BASE = "id, Nombre, Beneficio, Precio, imagen_url, Stock, categoria, orden, galeria_imagenes, tipo_piel"
+    // Si una columna opcional (oferta/proveedor) no es legible, reintenta sin ella.
+    const intentos = [
+      `${BASE}, id_producto_proveedor, es_oferta_semanal, precio_oferta`,
+      `${BASE}, id_producto_proveedor, es_oferta_semanal`,
+      `${BASE}, id_producto_proveedor`,
+      BASE,
+    ]
+    ;(async () => {
+      let data: Record<string, unknown>[] | null = null
+      let error: unknown = null
+      for (const cols of intentos) {
+        const res = await supabase
+          .from("productos")
+          .select(cols)
+          .order("orden", { ascending: true })
+          .order("id", { ascending: true })
+        data = res.data as unknown as Record<string, unknown>[] | null
+        error = res.error
+        if (!error) break
+      }
+      if (cancelled) return
+      if (error) {
+        console.error("Error de Supabase al leer productos:", error)
+        setStatus("error")
+        return
+      }
+      setProducts((data ?? []).map(mapProducto))
+      setStatus("ready")
+    })()
 
     return () => {
       cancelled = true
@@ -1596,6 +1819,20 @@ export default function Home() {
     [products, categoria],
   )
 
+  const elegibles = useMemo(
+    () =>
+      products.filter(
+        (p) => p.proveedor === "CJ" && (p.Stock ?? 0) > 0 && Number(p.Precio) > 0 && !!p.imagen_url,
+      ),
+    [products],
+  )
+  // Solo productos marcados es_oferta_semanal con precio_oferta real; sin descuentos inventados.
+  const ofertas = useMemo(
+    () => elegibles.filter((p) => p.es_oferta_semanal && descuentoPct(p) > 0).slice(0, 5),
+    [elegibles],
+  )
+  const oferta = ofertas[0] ?? null
+
   const cartCount = useMemo(
     () => cartItems.reduce((sum, item) => sum + item.quantity, 0),
     [cartItems],
@@ -1603,7 +1840,7 @@ export default function Home() {
 
   const addToCart = useCallback((product: Producto) => {
     const id = productId(product)
-    const price = Number(product.Precio)
+    const price = precioFinal(product)
 
     setCartItems((items) => {
       const existing = items.find((item) => item.id === id)
@@ -1675,46 +1912,84 @@ export default function Home() {
           <div className="mx-auto grid min-h-[80vh] max-w-[1200px] items-center gap-12 px-6 py-16 lg:grid-cols-2 lg:py-24">
             <div className="animate-fade-up">
               <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">
-                COLECCIÓN INAUGURAL · ALTA PIGMENTACIÓN
+                {oferta ? `OFERTA ESPECIAL DE LA SEMANA · ${descuentoPct(oferta)}% OFF` : "COLECCIÓN NÓMADA"}
               </p>
               <h1 className="mt-6 max-w-xl [font-family:var(--font-cormorant),Georgia,serif] text-5xl leading-[1.05] text-[#111111] md:text-6xl">
-                El arte del color que permanece.
+                {oferta ? oferta.Nombre : "El arte del color que permanece."}
               </h1>
-              <p className="mt-6 max-w-md text-[15px] leading-relaxed text-[#111111]/70">
-                Fórmulas editoriales de pigmento puro y texturas sedosas, creadas para sostener
-                cada gesto del día a la noche con elegancia atemporal.
-              </p>
+              {oferta ? (
+                <>
+                  {oferta.Beneficio && (
+                    <p className="mt-6 max-w-md text-[15px] leading-relaxed text-[#111111]/70">
+                      {oferta.Beneficio.split("|")[0].trim()}
+                    </p>
+                  )}
+                  <p className="mt-8 flex items-baseline gap-4">
+                    <s className="text-[15px] text-[#111111]/45">{mxn.format(Number(oferta.Precio))} MXN</s>
+                    <span className="[font-family:var(--font-cormorant),Georgia,serif] text-4xl text-[#8B1E24]">
+                      {mxn.format(precioFinal(oferta))} MXN
+                    </span>
+                  </p>
+                </>
+              ) : (
+                <p className="mt-6 max-w-md text-[15px] leading-relaxed text-[#111111]/70">
+                  Selección curada de belleza y skincare, enviada directo desde origen.
+                </p>
+              )}
               <div className="mt-10 flex flex-wrap gap-3">
-                <a
-                  href="#coleccion"
-                  className="inline-flex items-center justify-center bg-[#111111] px-7 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-white transition-all duration-500 lux-ease hover:bg-[#8B1E24]"
-                >
-                  EXPLORAR COLECCIÓN
-                </a>
-                <a
-                  href="/rastreo"
-                  className="inline-flex items-center justify-center border-b border-[#111111] px-2 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-[#111111] transition-all duration-500 lux-ease hover:border-[#B89768] hover:text-[#B89768]"
-                >
-                  RASTREAR PEDIDO
-                </a>
+                {oferta ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => addToCart(oferta)}
+                      aria-live="polite"
+                      className={`inline-flex items-center justify-center px-7 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-white transition-all duration-500 lux-ease ${
+                        addedProductId === productId(oferta) ? "bg-[#B89768]" : "bg-[#111111] hover:bg-[#8B1E24]"
+                      }`}
+                    >
+                      {addedProductId === productId(oferta) ? "AÑADIDO ✓" : "AGREGAR OFERTA AL CARRITO"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => abrirProducto(productId(oferta))}
+                      className="inline-flex items-center justify-center border-b border-[#111111] px-2 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-[#111111] transition-all duration-500 lux-ease hover:border-[#B89768] hover:text-[#B89768]"
+                    >
+                      VER DETALLE
+                    </button>
+                  </>
+                ) : (
+                  <a
+                    href="#coleccion"
+                    className="inline-flex items-center justify-center bg-[#111111] px-7 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-white transition-all duration-500 lux-ease hover:bg-[#8B1E24]"
+                  >
+                    EXPLORAR COLECCIÓN
+                  </a>
+                )}
               </div>
             </div>
 
-            <div className="relative mx-auto w-full max-w-md lg:max-w-none">
-              <div className="absolute -right-3 -top-3 h-full w-full border border-[#B89768]" aria-hidden="true" />
-              <img
-                src="https://images.unsplash.com/photo-1586495777744-4413f21062fa?auto=format&fit=crop&w=1000&q=85"
-                alt="Labiales de alta gama en composición editorial"
-                className="animate-soft-zoom relative aspect-[4/5] w-full object-cover"
-              />
-              <div className="absolute -bottom-6 left-4 right-4 border border-[#B89768]/40 bg-[#FAF8F6]/75 px-5 py-4 backdrop-blur-md sm:left-auto sm:max-w-xs">
-                <p className="[font-family:var(--font-cormorant),Georgia,serif] text-lg leading-snug text-[#111111]">
-                  Acabado Satinado &amp; Mate · Libre de Crueldad
-                </p>
+            {oferta?.imagen_url && (
+              <div className="relative mx-auto w-full max-w-md lg:max-w-none">
+                <div className="absolute -right-3 -top-3 h-full w-full border border-[#B89768]" aria-hidden="true" />
+                <img
+                  src={oferta.imagen_url}
+                  alt={oferta.Nombre}
+                  className="animate-soft-zoom relative aspect-[4/5] w-full object-cover"
+                />
+                <span className="absolute left-4 top-4 bg-[#8B1E24] px-3 py-1.5 text-[10px] font-medium uppercase tracking-[0.22em] text-white">
+                  −{descuentoPct(oferta)}%
+                </span>
               </div>
-            </div>
+            )}
           </div>
         </section>
+
+        <OfertasCarrusel
+          ofertas={ofertas}
+          addedId={addedProductId}
+          onAdd={addToCart}
+          onDetail={(p) => abrirProducto(productId(p))}
+        />
 
         <div className="overflow-hidden bg-[#111111] py-3.5" aria-label="Beneficios de la marca">
           <div className="marquee-track flex w-max whitespace-nowrap text-[11px] uppercase tracking-[0.22em] text-[#FAF8F6]">
@@ -1773,7 +2048,7 @@ export default function Home() {
               products={products}
               added={addedProductId === productId(selectedProduct)}
               onBack={() => setSelectedId(null)}
-              onOpen={(item) => setSelectedId(productId(item))}
+              onOpen={(item) => abrirProducto(productId(item))}
               onAdd={addToCart}
             />
           )}
@@ -1798,7 +2073,7 @@ export default function Home() {
                     />
                     <button
                       type="button"
-                      onClick={() => setSelectedId(id)}
+                      onClick={() => abrirProducto(id)}
                       className="relative block aspect-[3/4] w-full overflow-hidden bg-[#ECE7E1] text-left"
                     >
                       {product.imagen_url ? (
@@ -1815,7 +2090,7 @@ export default function Home() {
 
                     <div className="mt-5 flex-1">
                       <h3 className="[font-family:var(--font-cormorant),Georgia,serif] text-2xl leading-snug text-[#111111]">
-                        <button type="button" onClick={() => setSelectedId(id)} className="text-left">
+                        <button type="button" onClick={() => abrirProducto(id)} className="text-left">
                           {product.Nombre}
                         </button>
                       </h3>
@@ -1823,7 +2098,10 @@ export default function Home() {
                         <p className="mt-2 text-[13px] leading-relaxed text-[#8A8178]">{product.Beneficio}</p>
                       )}
                       <p className="mt-4 text-[12px] uppercase tracking-[0.2em] text-[#111111]">
-                        {mxn.format(Number.isFinite(price) ? price : 0)} MXN
+                        {descuentoPct(product) > 0 && (
+                          <s className="mr-2 text-[#111111]/45">{mxn.format(price)}</s>
+                        )}
+                        {mxn.format(precioFinal(product) || 0)} MXN
                       </p>
                     </div>
 
@@ -1843,6 +2121,8 @@ export default function Home() {
             </ul>
           )}
         </section>
+
+        <KitMensual />
 
         <Mayoreo products={products} costos={costos} />
       </main>
@@ -1943,7 +2223,7 @@ export default function Home() {
         hidden={isCartOpen || showSuccess}
         onAdd={addToCart}
         onOpen={(p) => {
-          setSelectedId(productId(p))
+          abrirProducto(productId(p))
           document.getElementById("coleccion")?.scrollIntoView({ behavior: "smooth" })
         }}
       />

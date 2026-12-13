@@ -33,7 +33,7 @@ async function loadProductos(): Promise<Row[]> {
       p.Nombre?.trim() &&
       Number(p.Precio) > 0 &&
       proveedorDe(p.id_producto_proveedor) === "CJ" &&
-      (p.Stock == null || Number(p.Stock) > 0),
+      Number(p.Stock) > 0,
   )
 }
 

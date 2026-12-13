@@ -1,3 +1,4 @@
+import { precioEfectivo } from "@/lib/oferta"
 import { getSupabaseAdmin } from "@/lib/supabase-admin"
 import Stripe from "stripe"
 import { MENSAJE_NO_DISPONIBLE, proveedorDe } from "@/lib/proveedor"
@@ -158,10 +159,20 @@ export async function POST(request: Request) {
 
     // Nombre y precio salen de Supabase: los del navegador son manipulables.
     const supabase = getSupabaseAdmin()
-    const { data: catalog, error: catalogError } = await supabase
+    const ids = items.map((item) => item.id)
+    // Con columnas de oferta; si la migración aún no existe, reintenta sin ellas (sin descuentos).
+    let catalog: Record<string, unknown>[] | null
+    let catalogError: unknown
+    ;({ data: catalog, error: catalogError } = await supabase
       .from("productos")
-      .select("id, Nombre, Precio, imagen_url, id_producto_proveedor")
-      .in("id", items.map((item) => item.id))
+      .select("id, Nombre, Precio, imagen_url, id_producto_proveedor, precio_oferta, costo_origen")
+      .in("id", ids))
+    if (catalogError) {
+      ;({ data: catalog, error: catalogError } = await supabase
+        .from("productos")
+        .select("id, Nombre, Precio, imagen_url, id_producto_proveedor")
+        .in("id", ids))
+    }
 
     if (catalogError) {
       console.error("Error al validar productos en Supabase:", catalogError)
@@ -177,7 +188,7 @@ export async function POST(request: Request) {
       return {
         id: String(item.id),
         name: String(row?.Nombre ?? ""),
-        price: Number(row?.Precio),
+        price: row ? precioEfectivo(row) : NaN,
         quantity: Math.max(1, Math.floor(Number(item.quantity) || 1)),
         image: row?.imagen_url ? String(row.imagen_url) : null,
       }
