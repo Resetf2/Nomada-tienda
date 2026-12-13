@@ -1,3 +1,4 @@
+import { notificarEventoUnaVez } from "@/lib/notificaciones"
 import { getSupabaseAdmin } from "@/lib/supabase-admin"
 import Stripe from "stripe"
 import { crearGuiaSkydropx } from "@/lib/skydropx"
@@ -106,6 +107,23 @@ export async function POST(request: Request) {
       { error: "No se pudo actualizar el pedido." },
       { status: 500 },
     )
+  }
+
+  // Correo "pagado" (una vez por pedido); no bloquea la respuesta 200 a Stripe.
+  try {
+    if (pedido) {
+      const previo = Array.isArray(pedido.historial_envio) ? pedido.historial_envio : []
+      const r = await notificarEventoUnaVez(
+        supabase,
+        { id: pedidoId, cliente_nombre: pedido.cliente_nombre, cliente_email: pedido.cliente_email },
+        "pagado",
+        previo,
+      )
+      // Conserva la marca para que el update de la guía (abajo) no la pise.
+      pedido.historial_envio = r.historial
+    }
+  } catch (emailError) {
+    console.error("Correo de pago no bloqueó el webhook:", emailError)
   }
 
   try {
