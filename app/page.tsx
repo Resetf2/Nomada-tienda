@@ -1916,74 +1916,72 @@ export default function Home() {
         <section className="border-b border-[#111111]/10">
           <div className="mx-auto grid min-h-[80vh] max-w-[1200px] items-center gap-12 px-6 py-16 lg:grid-cols-2 lg:py-24">
             <div className="animate-fade-up">
-              <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">
-                {oferta ? `OFERTA ESPECIAL DE LA SEMANA · ${descuentoPct(oferta)}% OFF` : "COLECCIÓN NÓMADA"}
-              </p>
+              <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">COLECCIÓN NÓMADA</p>
               <h1 className="mt-6 max-w-xl [font-family:var(--font-cormorant),Georgia,serif] text-5xl leading-[1.05] text-[#111111] md:text-6xl">
-                {oferta ? oferta.Nombre : "El arte del color que permanece."}
+                El arte del color que permanece.
               </h1>
-              {oferta ? (
-                <>
-                  {oferta.Beneficio && (
-                    <p className="mt-6 max-w-md text-[15px] leading-relaxed text-[#111111]/70">
-                      {oferta.Beneficio.split("|")[0].trim()}
-                    </p>
-                  )}
-                  <p className="mt-8 flex items-baseline gap-4">
-                    <s className="text-[15px] text-[#111111]/45">{mxn.format(Number(oferta.Precio))} MXN</s>
-                    <span className="[font-family:var(--font-cormorant),Georgia,serif] text-4xl text-[#8B1E24]">
+              <p className="mt-6 max-w-md text-[15px] leading-relaxed text-[#111111]/70">
+                Selección curada de belleza y skincare, enviada directo desde origen.
+              </p>
+              <div className="mt-10 flex flex-wrap gap-3">
+                <a
+                  href="#coleccion"
+                  className="inline-flex items-center justify-center bg-[#111111] px-7 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-white transition-all duration-500 lux-ease hover:bg-[#8B1E24]"
+                >
+                  EXPLORAR COLECCIÓN
+                </a>
+              </div>
+            </div>
+
+            {oferta && categoria === "Todos" && !selectedId && (
+              <div className="mx-auto w-full max-w-md lg:ml-auto lg:max-w-sm">
+                <div className="border border-[#B89768] bg-white/60 p-4">
+                  <div className="relative">
+                    {oferta.imagen_url && (
+                      <img
+                        src={oferta.imagen_url}
+                        alt={oferta.Nombre}
+                        className="aspect-square w-full object-cover"
+                      />
+                    )}
+                    <span className="absolute left-3 top-3 bg-[#8B1E24] px-3 py-1.5 text-[10px] font-medium uppercase tracking-[0.22em] text-white">
+                      OFERTA DE LA SEMANA · −{descuentoPct(oferta)}%
+                    </span>
+                  </div>
+                  <h2 className="mt-4 [font-family:var(--font-cormorant),Georgia,serif] text-2xl leading-tight text-[#111111]">
+                    {oferta.Nombre.replace(/\s*N[ÓO]MADA\s*$/i, "").trim()}
+                  </h2>
+                  <p className="mt-2 flex items-baseline gap-3">
+                    <s className="text-[14px] text-[#111111]/45">{mxn.format(Number(oferta.Precio))} MXN</s>
+                    <span className="[font-family:var(--font-cormorant),Georgia,serif] text-3xl text-[#8B1E24]">
                       {mxn.format(precioFinal(oferta))} MXN
                     </span>
                   </p>
-                </>
-              ) : (
-                <p className="mt-6 max-w-md text-[15px] leading-relaxed text-[#111111]/70">
-                  Selección curada de belleza y skincare, enviada directo desde origen.
-                </p>
-              )}
-              <div className="mt-10 flex flex-wrap gap-3">
-                {oferta ? (
-                  <>
+                  <div className="mt-4 flex flex-wrap items-center gap-3">
                     <button
                       type="button"
                       onClick={() => addToCart(oferta)}
                       aria-live="polite"
-                      className={`inline-flex items-center justify-center px-7 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-white transition-all duration-500 lux-ease ${
+                      className={`inline-flex items-center justify-center px-5 py-3 text-[11px] font-medium uppercase tracking-[0.22em] text-white transition-all duration-500 lux-ease ${
                         addedProductId === productId(oferta) ? "bg-[#B89768]" : "bg-[#111111] hover:bg-[#8B1E24]"
                       }`}
                     >
-                      {addedProductId === productId(oferta) ? "AÑADIDO ✓" : "AGREGAR OFERTA AL CARRITO"}
+                      {addedProductId === productId(oferta) ? "AÑADIDO ✓" : "AGREGAR AL CARRITO"}
                     </button>
                     <button
                       type="button"
                       onClick={() => abrirProducto(productId(oferta))}
-                      className="inline-flex items-center justify-center border-b border-[#111111] px-2 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-[#111111] transition-all duration-500 lux-ease hover:border-[#B89768] hover:text-[#B89768]"
+                      className="inline-flex items-center justify-center border-b border-[#111111] px-1 py-3 text-[11px] font-medium uppercase tracking-[0.22em] text-[#111111] transition-all duration-500 lux-ease hover:border-[#B89768] hover:text-[#B89768]"
                     >
                       VER DETALLE
                     </button>
-                  </>
-                ) : (
-                  <a
-                    href="#coleccion"
-                    className="inline-flex items-center justify-center bg-[#111111] px-7 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-white transition-all duration-500 lux-ease hover:bg-[#8B1E24]"
-                  >
-                    EXPLORAR COLECCIÓN
-                  </a>
-                )}
-              </div>
-            </div>
-
-            {oferta?.imagen_url && (
-              <div className="relative mx-auto w-full max-w-md lg:max-w-none">
-                <div className="absolute -right-3 -top-3 h-full w-full border border-[#B89768]" aria-hidden="true" />
-                <img
-                  src={oferta.imagen_url}
-                  alt={oferta.Nombre}
-                  className="animate-soft-zoom relative aspect-[4/5] w-full object-cover"
-                />
-                <span className="absolute left-4 top-4 bg-[#8B1E24] px-3 py-1.5 text-[10px] font-medium uppercase tracking-[0.22em] text-white">
-                  −{descuentoPct(oferta)}%
-                </span>
+                  </div>
+                  {ofertas.length > 1 && (
+                    <p className="mt-3 text-[11px] uppercase tracking-[0.18em] text-[#111111]/50">
+                      +{ofertas.length - 1} ofertas más · ver carrusel abajo
+                    </p>
+                  )}
+                </div>
               </div>
             )}
           </div>
