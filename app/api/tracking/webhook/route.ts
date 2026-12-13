@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto"
 import { getSupabaseAdmin } from "@/lib/supabase-admin"
+import { notificarEventoUnaVez } from "@/lib/notificaciones"
 
 type Body = {
   pedido_id?: string | number
@@ -114,19 +115,22 @@ export async function POST(request: Request) {
 
   const supabase = getSupabaseAdmin()
 
-  const query = supabase
-    .from("pedidos")
-    .select("id, cliente_nombre, cliente_telefono, historial_envio, paqueteria, numero_guia, url_rastreo")
-  const { data: pedido, error: readError } = await (body.numero_guia
-    ? query.eq("numero_guia", body.numero_guia)
-    : query.eq("id", body.pedido_id!)
-  ).maybeSingle()
+  const COLS = "id, cliente_nombre, cliente_email, cliente_telefono, historial_envio, paqueteria, numero_guia, url_rastreo"
+  const leer = (cols: string) => {
+    const q = supabase.from("pedidos").select(cols)
+    return (body.numero_guia ? q.eq("numero_guia", body.numero_guia) : q.eq("id", body.pedido_id!)).maybeSingle()
+  }
+  // orden_proveedor_id es opcional (lo llena Make): si la columna no existe, se lee sin ella.
+  let lectura = await leer(`${COLS}, orden_proveedor_id`)
+  if (lectura.error) lectura = await leer(COLS)
+  const { error: readError } = lectura
+  const pedido = lectura.data as unknown as Record<string, string | number | null | unknown[]> | null
   if (readError || !pedido) {
     return Response.json({ error: "Pedido no encontrado." }, { status: 404 })
   }
 
   const descripcion = (body.evento_descripcion ?? estado?.msg ?? "Actualización de envío").slice(0, 300)
-  const historial = Array.isArray(pedido.historial_envio) ? pedido.historial_envio : []
+  const historial: unknown[] = Array.isArray(pedido.historial_envio) ? pedido.historial_envio : []
   const update: Record<string, unknown> = {
     historial_envio: [
       ...historial,
@@ -150,6 +154,28 @@ export async function POST(request: Request) {
   if (updateError) {
     console.error("Tracking webhook, error Supabase:", updateError)
     return Response.json({ error: "No se pudo actualizar el pedido." }, { status: 500 })
+  }
+
+  // Correo una sola vez por pedido y evento: pago confirmado y guía completa (sin guía vacía).
+  try {
+    const final = {
+      id: pedido.id as string | number,
+      cliente_nombre: pedido.cliente_nombre as string | null,
+      cliente_email: pedido.cliente_email as string | null,
+      orden_proveedor_id: (pedido.orden_proveedor_id as string | null | undefined) ?? null,
+      paqueteria: (update.paqueteria as string | undefined) ?? (pedido.paqueteria as string | null),
+      numero_guia: (update.numero_guia as string | undefined) ?? (pedido.numero_guia as string | null),
+      url_rastreo: (update.url_rastreo as string | undefined) ?? (pedido.url_rastreo as string | null),
+    }
+    let h = update.historial_envio as unknown[]
+    if (estado?.db === "pagado") {
+      h = (await notificarEventoUnaVez(supabase, final, "pagado", h)).historial
+    }
+    if (final.paqueteria && final.numero_guia) {
+      await notificarEventoUnaVez(supabase, final, "guia", h)
+    }
+  } catch (error) {
+    console.error("Notificación por correo no bloqueó el tracking webhook:", error)
   }
 
   try {
