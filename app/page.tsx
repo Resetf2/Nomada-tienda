@@ -2017,7 +2017,7 @@ export default function Home() {
           <div className="marquee-track flex w-max whitespace-nowrap text-[11px] uppercase tracking-[0.22em] text-[#FAF8F6]">
             {[0, 1].map((n) => (
               <span key={n} className="px-6" aria-hidden={n === 1}>
-                ENVÍO CORTESÍA EN COMPRAS DESDE $999 MXN &nbsp;✦&nbsp; ALTA COSMÉTICA CRUELTY-FREE &nbsp;✦&nbsp; PIGMENTOS DE LARGA DURACIÓN &nbsp;✦&nbsp; FORMULADO PARA TODO TONO DE PIEL &nbsp;✦&nbsp;
+                ENVÍO CORTESÍA EN COMPRAS DESDE $999 MXN &nbsp;✦&nbsp; ALTA COSMÉTICA CURADA &nbsp;✦&nbsp; PIGMENTOS DE LARGA DURACIÓN &nbsp;✦&nbsp; FORMULADO PARA TODO TONO DE PIEL &nbsp;✦&nbsp;
               </span>
             ))}
           </div>
@@ -2156,7 +2156,7 @@ export default function Home() {
               Nómada<span className="text-[#B89768]">.</span>
             </p>
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#111111]/65">
-              Alta cosmética y maquillaje editorial, cruelty-free y de pigmento puro.
+              Alta cosmética y maquillaje editorial, curada y de pigmento puro.
             </p>
           </div>
           <div>
@@ -2179,7 +2179,7 @@ export default function Home() {
           </div>
         </div>
         <div className="border-t border-[#111111]/10 px-6 py-5 text-center text-[10px] uppercase tracking-[0.22em] text-[#111111]/45">
-          © 2026 Nómada. · Alta cosmética cruelty-free
+          © 2026 Nómada. · Alta cosmética curada
         </div>
       </footer>
 

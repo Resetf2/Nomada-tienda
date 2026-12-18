@@ -17,7 +17,7 @@ const cormorant = Cormorant_Garamond({
 export const metadata: Metadata = {
   title: "NÓMADA. | Alta Cosmética y Maquillaje",
   description:
-    "NÓMADA. es una casa de alta cosmética y maquillaje editorial: labiales, rostro y rituales de pigmento puro, acabados atemporales y fórmulas cruelty-free.",
+    "NÓMADA. es una casa de alta cosmética y maquillaje editorial: labiales, rostro y rituales de pigmento puro, acabados atemporales y selección curada.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

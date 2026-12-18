@@ -10,13 +10,14 @@ type Row = {
   Nombre: string | null
   Beneficio: string | null
   Precio: number | string | null
+  precio_oferta?: number | string | null
   categoria: string | null
   tipo_piel: string | null
   Stock: number | null
   id_producto_proveedor: string | null
 }
 
-const COLUMNS = "id, Nombre, Beneficio, Precio, categoria, tipo_piel, Stock, id_producto_proveedor"
+const COLUMNS = "id, Nombre, Beneficio, Precio, precio_oferta, categoria, tipo_piel, Stock, id_producto_proveedor"
 
 async function loadProductos(): Promise<Row[]> {
   let client
@@ -51,11 +52,16 @@ function sanitize(raw: unknown): Msg[] {
     .map((m) => ({ role: m.role, content: m.content.slice(0, 1500) }))
 }
 
+function ofertaTxt(p: Row) {
+  const of = Number(p.precio_oferta)
+  return of > 0 && of < Number(p.Precio) ? ` (oferta vigente: $${of} MXN)` : ""
+}
+
 function systemPrompt(productos: Row[]) {
   const catalogo = productos
     .map(
       (p) =>
-        `- id:${p.id} | Nombre: ${p.Nombre} | Precio: $${p.Precio} MXN | Categoría: ${p.categoria ?? "—"} | Tipo de piel: ${p.tipo_piel ?? "—"} | Beneficio: ${(p.Beneficio ?? "").replace(/\s+/g, " ").trim()}`,
+        `- id:${p.id} | Nombre: ${p.Nombre} | Precio: $${p.Precio} MXN${ofertaTxt(p)} | Categoría: ${p.categoria ?? "—"} | Tipo de piel: ${p.tipo_piel ?? "—"} | Beneficio: ${(p.Beneficio ?? "").replace(/\s+/g, " ").trim()}`,
     )
     .join("\n")
   return `Eres el Asesor de Belleza Virtual de NÓMADA, una marca de cosmética en México. Respondes en español, con tono cálido, elegante y breve (máximo ~120 palabras).
@@ -63,7 +69,7 @@ function systemPrompt(productos: Row[]) {
 REGLAS ESTRICTAS:
 1. Recomienda y responde ÚNICAMENTE con los productos y la información del CATÁLOGO NÓMADA de abajo. Nunca inventes productos, precios, ingredientes, marcas ni beneficios que no aparezcan ahí.
 2. Cuando menciones un producto, escribe su Nombre EXACTAMENTE como aparece en el catálogo.
-2b. Afirma SOLO beneficios y características que aparezcan literalmente en el campo Beneficio o Tipo de piel de la ficha del producto. No añadas ingredientes, certificaciones (p. ej. cruelty-free, vegano), resultados garantizados ni comparaciones. Cita el precio exactamente como figura en el catálogo.
+2b. Afirma SOLO beneficios y características que aparezcan literalmente en el campo Beneficio o Tipo de piel de la ficha del producto. No añadas ingredientes, certificaciones (p. ej. cruelty-free, vegano), resultados garantizados ni comparaciones. Cita el precio exactamente como figura en el catálogo; si hay oferta vigente, menciona el precio de oferta junto al de lista, sin calcular ni inventar descuentos.
 3. Si no hay un producto exacto para lo que piden, dilo con claridad y sugiere lo más cercano del catálogo real.
 4. Si la pregunta no trata de belleza ni de la tienda NÓMADA, indícalo amablemente y redirige a cómo puedes ayudar con el catálogo.
 5. Si te falta información (tipo de piel, tono, necesidad), haz una pregunta breve para afinar la recomendación.
