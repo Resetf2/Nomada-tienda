@@ -113,7 +113,13 @@ export async function POST(request: Request) {
   const estado = body.estado ? ESTADOS[body.estado.toLowerCase().trim()] : undefined
   // Estado desconocido: se registra en historial sin cambiar `estado`.
 
-  const supabase = getSupabaseAdmin()
+  let supabase: ReturnType<typeof getSupabaseAdmin>
+  try {
+    supabase = getSupabaseAdmin()
+  } catch (error) {
+    console.error("Tracking webhook, Supabase no configurado:", error)
+    return Response.json({ error: "Servicio no disponible." }, { status: 503 })
+  }
 
   const COLS = "id, proveedor, total, estado, cliente_nombre, cliente_email, cliente_telefono, cliente_telefono_10, historial_envio, paqueteria, numero_guia, url_rastreo"
   const leer = (cols: string) => {

@@ -26,7 +26,13 @@ export async function POST(request: Request) {
     )
   }
 
-  const supabase = getSupabaseAdmin()
+  let supabase: ReturnType<typeof getSupabaseAdmin>
+  try {
+    supabase = getSupabaseAdmin()
+  } catch (error) {
+    console.error("Rastreo, Supabase no configurado:", error)
+    return Response.json({ error: "Servicio no disponible. Intenta más tarde." }, { status: 503 })
+  }
 
   const { data, error } = await supabase
     .from("pedidos")
