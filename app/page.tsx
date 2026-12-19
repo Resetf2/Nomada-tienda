@@ -680,7 +680,7 @@ function CartDrawer({
             price: item.price,
             quantity: item.quantity,
             image: item.image,
-            ...(item.variant_id ? { variant_id: item.variant_id, sku: item.sku } : {}),
+            ...(item.variant_id ? { variant_id: item.variant_id } : {}),
           })),
         }),
       })
@@ -754,7 +754,6 @@ function CartDrawer({
                       {item.etiqueta ? (
                         <span className="block text-[11px] text-[#111111]/55">
                           Tono: {item.etiqueta}
-                          {item.sku ? ` · SKU ${item.sku}` : ""}
                         </span>
                       ) : null}
                     </span>
@@ -1025,7 +1024,6 @@ function CartDrawer({
                     {item.etiqueta && (
                       <p className="mt-1 text-[11px] tracking-[0.12em] text-[#111111]/60">
                         Tono: {item.etiqueta}
-                        {item.sku ? ` · ${item.sku}` : ""}
                       </p>
                     )}
                     <p className="mt-2 text-[12px] uppercase tracking-[0.2em] text-[#111111]">
@@ -1372,9 +1370,6 @@ function ProductDetail({
               <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">
                 Color / Tono{variante ? ` · ${variante.etiqueta}` : " · elige uno"}
               </p>
-              {variante?.sku && (
-                <p className="mt-1 text-[11px] tracking-[0.12em] text-[#111111]/50">SKU {variante.sku}</p>
-              )}
               <div className="mt-3 flex flex-wrap gap-2">
                 {product.variantes.map((v) => {
                   const activa = v.variant_id === varianteId
@@ -2070,7 +2065,7 @@ export default function Home() {
           image: variante?.imagen_url ?? product.imagen_url,
           quantity: 1,
           proveedor: product.proveedor,
-          ...(variante ? { variant_id: variante.variant_id, sku: variante.sku, etiqueta: variante.etiqueta } : {}),
+          ...(variante ? { variant_id: variante.variant_id, etiqueta: variante.etiqueta } : {}),
         },
       ]
     })
