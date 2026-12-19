@@ -1240,6 +1240,7 @@ function ProductDetail({
   const variante = product.variantes.find((v) => v.variant_id === varianteId) ?? null
   const images = galleryOfVariante(product, variante)
   const [index, setIndex] = useState(0)
+  const [noSquare, setNoSquare] = useState<Record<string, boolean>>({})
   const price = Number(product.Precio)
 
   useEffect(() => {
@@ -1270,7 +1271,16 @@ function ProductDetail({
           {/* Las fotos CJ son cuadradas (1:1): caja cuadrada y fondo blanco, sin recorte lateral ni franjas beige. */}
           <div className="relative aspect-square overflow-hidden bg-white">
             {current ? (
-              <img src={current} alt={product.Nombre} className="h-full w-full object-cover" />
+              <img
+                src={current}
+                alt={product.Nombre}
+                onLoad={(e) => {
+                  const { naturalWidth: w, naturalHeight: h } = e.currentTarget
+                  const flag = h > 0 && Math.abs(w / h - 1) > 0.05
+                  setNoSquare((m) => (m[current] === flag ? m : { ...m, [current]: flag }))
+                }}
+                className={`h-full w-full ${noSquare[current] ? "object-contain" : "object-cover"}`}
+              />
             ) : (
               <div className="h-full w-full bg-[#E5DFD7]" />
             )}
