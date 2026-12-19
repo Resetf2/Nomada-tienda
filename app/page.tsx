@@ -765,6 +765,14 @@ function CartDrawer({
                   <span>Subtotal</span>
                   <span>{mxn.format(subtotal)} MXN</span>
                 </li>
+                <li className="flex justify-between text-[12px] text-[#111111]/70">
+                  <span>Envío</span>
+                  <span>{subtotal >= 999 ? "Cortesía" : "Sin cargo adicional"}</span>
+                </li>
+                <li className="flex justify-between border-t border-[#111111]/10 pt-2 text-[13px] font-medium text-[#111111]">
+                  <span>Total a pagar</span>
+                  <span>{mxn.format(subtotal)} MXN</span>
+                </li>
               </ul>
               <p className="text-sm leading-relaxed text-[#111111]/60">
                 Completa tus datos para continuar al pago seguro.
@@ -1247,6 +1255,22 @@ function ProductDetail({
     setIndex(0)
   }, [product])
 
+  // Precarga la portada de cada tono para que el cambio de variante sea instantáneo.
+  useEffect(() => {
+    const imgs = product.variantes
+      .map((v) => v.imagen_url ?? v.galeria_imagenes[0])
+      .filter((u): u is string => Boolean(u))
+      .map((u) => {
+        const im = new Image()
+        im.decoding = "async"
+        im.src = u
+        return im
+      })
+    return () => {
+      imgs.length = 0
+    }
+  }, [product.variantes])
+
   const siblings = products.filter(
     (item) =>
       productId(item) !== productId(product) &&
@@ -1315,7 +1339,7 @@ function ProductDetail({
                   onClick={() => setIndex(i)}
                   className={`size-16 shrink-0 overflow-hidden border ${i === index ? "border-[#111111]" : "border-transparent"}`}
                 >
-                  <img src={src} alt="" className="h-full w-full object-cover" />
+                  <img src={src} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                 </button>
               ))}
             </div>
