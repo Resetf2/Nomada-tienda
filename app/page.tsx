@@ -767,7 +767,7 @@ function CartDrawer({
                 </li>
                 <li className="flex justify-between text-[12px] text-[#111111]/70">
                   <span>Envío</span>
-                  <span>{subtotal >= 999 ? "Cortesía" : "Sin cargo adicional"}</span>
+                  <span>Sin cargo adicional</span>
                 </li>
                 <li className="flex justify-between border-t border-[#111111]/10 pt-2 text-[13px] font-medium text-[#111111]">
                   <span>Total a pagar</span>
@@ -1080,7 +1080,7 @@ function CartDrawer({
             </p>
           </div>
           <p className="mt-3 text-[12px] leading-relaxed text-[#111111]/50">
-            Envío cortesía en compras desde $999 MXN.
+            Envío sin cargo adicional.
           </p>
           {soloCJ ? (
             <p className="mt-3 border-t border-[#B89768]/30 pt-3 text-[12px] italic leading-relaxed text-[#B89768]">
@@ -2216,7 +2216,7 @@ export default function Home() {
           <div className="marquee-track flex w-max whitespace-nowrap text-[11px] uppercase tracking-[0.22em] text-[#FAF8F6]">
             {[0, 1].map((n) => (
               <span key={n} className="px-6" aria-hidden={n === 1}>
-                ENVÍO CORTESÍA EN COMPRAS DESDE $999 MXN &nbsp;✦&nbsp; ALTA COSMÉTICA CURADA &nbsp;✦&nbsp; PIGMENTOS DE LARGA DURACIÓN &nbsp;✦&nbsp; FORMULADO PARA TODO TONO DE PIEL &nbsp;✦&nbsp;
+                ENVÍO SIN CARGO ADICIONAL &nbsp;✦&nbsp; ALTA COSMÉTICA CURADA &nbsp;✦&nbsp; PIGMENTOS DE LARGA DURACIÓN &nbsp;✦&nbsp; FORMULADO PARA TODO TONO DE PIEL &nbsp;✦&nbsp;
               </span>
             ))}
           </div>
