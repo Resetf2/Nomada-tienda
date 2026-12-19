@@ -15,9 +15,11 @@ type Row = {
   tipo_piel: string | null
   Stock: number | null
   id_producto_proveedor: string | null
+  variantes?: unknown
 }
 
 const COLUMNS = "id, Nombre, Beneficio, Precio, precio_oferta, categoria, tipo_piel, Stock, id_producto_proveedor"
+const COLUMNS_VAR = `${COLUMNS}, variantes`
 
 async function loadProductos(): Promise<Row[]> {
   let client
@@ -26,7 +28,10 @@ async function loadProductos(): Promise<Row[]> {
   } catch {
     client = supabase
   }
-  const { data, error } = await client.from("productos").select(COLUMNS)
+  let res = await client.from("productos").select(COLUMNS_VAR)
+  // Si la columna variantes no existe aún, el catálogo sigue funcionando sin tonos.
+  if (res.error) res = await client.from("productos").select(COLUMNS)
+  const { data, error } = res
   if (error) throw error
   // Solo productos comprables: CJ, con nombre, precio > 0 y stock.
   return ((data ?? []) as Row[]).filter(
@@ -57,11 +62,34 @@ function ofertaTxt(p: Row) {
   return of > 0 && of < Number(p.Precio) ? ` (oferta vigente: $${of} MXN)` : ""
 }
 
+/** Etiquetas de tonos disponibles (activos y con stock); nunca expone SKU ni variant_id. */
+function tonosTxt(p: Row) {
+  let raw: unknown = p.variantes
+  if (typeof raw === "string") {
+    try {
+      raw = JSON.parse(raw)
+    } catch {
+      return ""
+    }
+  }
+  if (!Array.isArray(raw)) return ""
+  const etiquetas: string[] = []
+  for (const v of raw) {
+    if (!v || typeof v !== "object") continue
+    const o = v as Record<string, unknown>
+    const etiqueta = String(o.etiqueta ?? "").trim()
+    if (!etiqueta || o.activo === false) continue
+    if (o.stock != null && Number(o.stock) <= 0) continue
+    if (!etiquetas.includes(etiqueta)) etiquetas.push(etiqueta)
+  }
+  return etiquetas.length ? ` | Tonos disponibles: ${etiquetas.join(", ")}` : ""
+}
+
 function systemPrompt(productos: Row[]) {
   const catalogo = productos
     .map(
       (p) =>
-        `- id:${p.id} | Nombre: ${p.Nombre} | Precio: $${p.Precio} MXN${ofertaTxt(p)} | Categoría: ${p.categoria ?? "—"} | Tipo de piel: ${p.tipo_piel ?? "—"} | Beneficio: ${(p.Beneficio ?? "").replace(/\s+/g, " ").trim()}`,
+        `- id:${p.id} | Nombre: ${p.Nombre} | Precio: $${p.Precio} MXN${ofertaTxt(p)} | Categoría: ${p.categoria ?? "—"} | Tipo de piel: ${p.tipo_piel ?? "—"} | Beneficio: ${(p.Beneficio ?? "").replace(/\s+/g, " ").trim()}${tonosTxt(p)}`,
     )
     .join("\n")
   return `Eres el Asesor de Belleza Virtual de NÓMADA, una marca de cosmética en México. Respondes en español, con tono cálido, elegante y breve (máximo ~120 palabras).
@@ -70,6 +98,7 @@ REGLAS ESTRICTAS:
 1. Recomienda y responde ÚNICAMENTE con los productos y la información del CATÁLOGO NÓMADA de abajo. Nunca inventes productos, precios, ingredientes, marcas ni beneficios que no aparezcan ahí.
 2. Cuando menciones un producto, escribe su Nombre EXACTAMENTE como aparece en el catálogo.
 2b. Afirma SOLO beneficios y características que aparezcan literalmente en el campo Beneficio o Tipo de piel de la ficha del producto. No añadas ingredientes, certificaciones (p. ej. cruelty-free, vegano), resultados garantizados ni comparaciones. Cita el precio exactamente como figura en el catálogo; si hay oferta vigente, menciona el precio de oferta junto al de lista, sin calcular ni inventar descuentos.
+2c. Si el producto tiene "Tonos disponibles", puedes listar o recomendar entre esos tonos exactamente como aparecen; si no lo tiene, di que no cuentas con la lista de tonos. No inventes tonos ni describas su color más allá del catálogo.
 3. Si no hay un producto exacto para lo que piden, dilo con claridad y sugiere lo más cercano del catálogo real.
 4. Si la pregunta no trata de belleza ni de la tienda NÓMADA, indícalo amablemente y redirige a cómo puedes ayudar con el catálogo.
 5. Si te falta información (tipo de piel, tono, necesidad), haz una pregunta breve para afinar la recomendación.

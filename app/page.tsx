@@ -44,8 +44,11 @@ type Variante = {
   color_hex: string | null
   imagen_url: string | null
   galeria_imagenes: string[]
+  /** null = sin dato de stock propio (se vende con el stock del producto). */
+  stock: number | null
 }
 
+const sinStock = (v: Variante) => v.stock !== null && v.stock <= 0
 type CartItem = {
   id: string
   /** Clave de línea del carrito: `id` o `id#variant_id`. Items antiguos sin lineId usan `id`. */
@@ -1189,6 +1192,7 @@ function parseVariantes(value: unknown): Variante[] {
       color_hex: typeof o.color_hex === "string" && o.color_hex.trim() ? o.color_hex.trim() : null,
       imagen_url: typeof o.imagen_url === "string" && o.imagen_url.trim() ? o.imagen_url.trim() : null,
       galeria_imagenes: parseGallery(o.galeria_imagenes),
+      stock: o.stock == null || o.stock === "" || !Number.isFinite(Number(o.stock)) ? null : Number(o.stock),
     })
   }
   return out
@@ -1242,7 +1246,9 @@ function ProductDetail({
   onOpen: (product: Producto) => void
   onAdd: (product: Producto, variante?: Variante) => void
 }) {
-  const [varianteId, setVarianteId] = useState<string | null>(product.variantes[0]?.variant_id ?? null)
+  const [varianteId, setVarianteId] = useState<string | null>(
+    product.variantes.find((v) => !sinStock(v))?.variant_id ?? null,
+  )
   const variante = product.variantes.find((v) => v.variant_id === varianteId) ?? null
   const images = galleryOfVariante(product, variante)
   const [index, setIndex] = useState(0)
@@ -1372,21 +1378,28 @@ function ProductDetail({
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {product.variantes.map((v) => {
-                  const activa = v.variant_id === varianteId
+                  const agotada = sinStock(v)
+                  const activa = !agotada && v.variant_id === varianteId
                   return (
                     <button
                       key={v.variant_id}
                       type="button"
                       role="radio"
                       aria-checked={activa}
+                      disabled={agotada}
+                      aria-disabled={agotada}
+                      title={agotada ? "Agotado" : undefined}
                       onClick={() => {
+                        if (agotada) return
                         setVarianteId(v.variant_id)
                         setIndex(0)
                       }}
                       className={`flex items-center gap-2 border px-3 py-2 text-[12px] tracking-[0.08em] transition-all duration-300 ${
-                        activa
-                          ? "border-[#111111] bg-[#111111] text-white"
-                          : "border-[#111111]/20 text-[#111111] hover:border-[#B89768]"
+                        agotada
+                          ? "cursor-not-allowed border-[#111111]/10 text-[#111111]/35 line-through"
+                          : activa
+                            ? "border-[#111111] bg-[#111111] text-white"
+                            : "border-[#111111]/20 text-[#111111] hover:border-[#B89768]"
                       }`}
                     >
                       {v.imagen_url || v.color_hex ? (
@@ -1400,6 +1413,7 @@ function ProductDetail({
                         </span>
                       ) : null}
                       {v.etiqueta}
+                      {agotada ? <span className="sr-only"> (agotado)</span> : null}
                     </button>
                   )
                 })}
@@ -1429,7 +1443,7 @@ function ProductDetail({
           <button
             type="button"
             onClick={() => onAdd(product, variante ?? undefined)}
-            disabled={product.variantes.length > 0 && !variante}
+            disabled={product.variantes.length > 0 && (!variante || sinStock(variante))}
             aria-live="polite"
             className={`mt-8 w-full px-4 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-white transition-all duration-500 lux-ease disabled:cursor-not-allowed disabled:opacity-50 ${
               added ? "bg-[#B89768]" : "bg-[#111111] hover:bg-[#8B1E24]"
@@ -2045,6 +2059,7 @@ export default function Home() {
       setSelectedId(id)
       return
     }
+    if (variante && sinStock(variante)) return
     const lineId = variante ? `${id}#${variante.variant_id}` : id
     const price = precioFinal(product)
 
@@ -2144,22 +2159,29 @@ export default function Home() {
                   style={{ backgroundColor: activeCat.bg, borderColor: activeCat.accent }}
                 >
                   <div className="relative">
-                    {oferta.imagen_url ? (
-                      <img
-                        src={oferta.imagen_url}
-                        alt={oferta.Nombre}
-                        className="aspect-square w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex aspect-square w-full items-center justify-center bg-[#F5F2EC] [font-family:var(--font-cormorant),Georgia,serif] text-3xl tracking-[0.3em] text-[#B89768]">
-                        NÓMADA
-                      </div>
-                    )}
-                    <span className="absolute left-3 top-3 border border-[#D6C7B2] bg-[#FAF8F6]/90 px-3 py-1.5 text-[10px] font-normal uppercase tracking-[0.22em] text-[#8A6F45]">
+                    <button
+                      type="button"
+                      aria-label={`Ver detalle de ${oferta.Nombre}`}
+                      onClick={() => abrirProducto(productId(oferta))}
+                      className="block w-full cursor-pointer text-left"
+                    >
+                      {oferta.imagen_url ? (
+                        <img
+                          src={oferta.imagen_url}
+                          alt={oferta.Nombre}
+                          className="aspect-square w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex aspect-square w-full items-center justify-center bg-[#F5F2EC] [font-family:var(--font-cormorant),Georgia,serif] text-3xl tracking-[0.3em] text-[#B89768]">
+                          NÓMADA
+                        </div>
+                      )}
+                    </button>
+                    <span className="pointer-events-none absolute left-3 top-3 border border-[#D6C7B2] bg-[#FAF8F6]/90 px-3 py-1.5 text-[10px] font-normal uppercase tracking-[0.22em] text-[#8A6F45]">
                       Oferta de la semana · −{descuentoPct(oferta)}%
                     </span>
                   </div>
-                  <h2 className="mt-5 [font-family:var(--font-cormorant),Georgia,serif] text-2xl font-normal leading-tight text-[#111111]">
+                  <h2 onClick={() => abrirProducto(productId(oferta))} className="mt-5 cursor-pointer [font-family:var(--font-cormorant),Georgia,serif] text-2xl font-normal leading-tight text-[#111111]">
                     {oferta.Nombre.replace(/\s*N[ÓO]MADA\s*$/i, "").trim()}
                   </h2>
                   <p className="mt-2 flex items-baseline gap-3">
