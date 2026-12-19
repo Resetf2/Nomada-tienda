@@ -1333,6 +1333,11 @@ function ProductDetail({
               </>
             )}
           </div>
+          {variante && !variante.imagen_url && variante.galeria_imagenes.length === 0 && (
+            <p className="mt-3 text-[11px] tracking-[0.08em] text-[#111111]/50">
+              Foto de referencia del producto: el tono {variante.etiqueta} aún no tiene foto propia.
+            </p>
+          )}
           {images.length > 1 && (
             <div className="mt-4 flex gap-3 overflow-x-auto">
               {images.map((src, i) => (
@@ -1411,7 +1416,9 @@ function ProductDetail({
                             <img src={v.imagen_url} alt="" className="h-full w-full object-cover" />
                           ) : null}
                         </span>
-                      ) : null}
+                      ) : (
+                        <span aria-hidden="true" className="size-4 shrink-0 rounded-full border border-dashed border-current opacity-40" />
+                      )}
                       {v.etiqueta}
                       {agotada ? <span className="sr-only"> (agotado)</span> : null}
                     </button>
