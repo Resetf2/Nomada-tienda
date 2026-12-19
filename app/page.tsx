@@ -33,16 +33,34 @@ type Producto = {
   proveedor: Proveedor | null
   es_oferta_semanal: boolean
   precio_oferta: number | null
+  variantes: Variante[]
+}
+
+/** Variante CJ ("Color / Tono"). Vive en productos.variantes (jsonb); vacío = producto sin variantes. */
+type Variante = {
+  variant_id: string
+  sku: string
+  etiqueta: string
+  color_hex: string | null
+  imagen_url: string | null
+  galeria_imagenes: string[]
 }
 
 type CartItem = {
   id: string
+  /** Clave de línea del carrito: `id` o `id#variant_id`. Items antiguos sin lineId usan `id`. */
+  lineId?: string
   name: string
   price: number
   image: string | null
   quantity: number
   proveedor: Proveedor | null
+  variant_id?: string
+  sku?: string
+  etiqueta?: string
 }
+
+const lineOf = (item: CartItem) => item.lineId ?? item.id
 
 const mxn = new Intl.NumberFormat("es-MX", {
   style: "currency",
@@ -662,6 +680,7 @@ function CartDrawer({
             price: item.price,
             quantity: item.quantity,
             image: item.image,
+            ...(item.variant_id ? { variant_id: item.variant_id, sku: item.sku } : {}),
           })),
         }),
       })
@@ -727,6 +746,26 @@ function CartDrawer({
         <div className="flex-1 overflow-y-auto px-6 py-6">
           {step === "checkout" ? (
             <form id="checkout-form" onSubmit={handleCheckoutSubmit} className="space-y-5">
+              <ul aria-label="Resumen del pedido" className="space-y-2 border border-[#111111]/10 bg-[#FAF8F6] p-4">
+                {items.map((item) => (
+                  <li key={lineOf(item)} className="flex justify-between gap-3 text-[12px] text-[#111111]/80">
+                    <span className="min-w-0">
+                      {item.quantity}× {item.name}
+                      {item.etiqueta ? (
+                        <span className="block text-[11px] text-[#111111]/55">
+                          Tono: {item.etiqueta}
+                          {item.sku ? ` · SKU ${item.sku}` : ""}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="shrink-0">{mxn.format(item.price * item.quantity)}</span>
+                  </li>
+                ))}
+                <li className="flex justify-between border-t border-[#111111]/10 pt-2 text-[12px] font-medium text-[#111111]">
+                  <span>Subtotal</span>
+                  <span>{mxn.format(subtotal)} MXN</span>
+                </li>
+              </ul>
               <p className="text-sm leading-relaxed text-[#111111]/60">
                 Completa tus datos para continuar al pago seguro.
               </p>
@@ -947,7 +986,7 @@ function CartDrawer({
           ) : (
             <ul className="space-y-6">
               {items.map((item) => (
-                <li key={item.id} className="flex gap-4 border-b border-[#111111]/8 pb-6 last:border-b-0">
+                <li key={lineOf(item)} className="flex gap-4 border-b border-[#111111]/8 pb-6 last:border-b-0">
                   <div className="size-24 shrink-0 overflow-hidden bg-[#ECE7E1]">
                     {item.image ? (
                       <img
@@ -967,7 +1006,7 @@ function CartDrawer({
                       </h3>
                       <button
                         type="button"
-                        onClick={() => onRemove(item.id)}
+                        onClick={() => onRemove(lineOf(item))}
                         aria-label={`Quitar ${item.name}`}
                         className="text-[10px] uppercase tracking-[0.2em] text-[#111111]/45 transition-all duration-500 lux-ease hover:text-[#8B1E24]"
                       >
@@ -975,6 +1014,12 @@ function CartDrawer({
                       </button>
                     </div>
 
+                    {item.etiqueta && (
+                      <p className="mt-1 text-[11px] tracking-[0.12em] text-[#111111]/60">
+                        Tono: {item.etiqueta}
+                        {item.sku ? ` · ${item.sku}` : ""}
+                      </p>
+                    )}
                     <p className="mt-2 text-[12px] uppercase tracking-[0.2em] text-[#111111]">
                       {mxn.format(item.price)} MXN
                     </p>
@@ -983,7 +1028,7 @@ function CartDrawer({
                       <div className="inline-flex items-center border border-[#111111]/15">
                         <button
                           type="button"
-                          onClick={() => onDecrease(item.id)}
+                          onClick={() => onDecrease(lineOf(item))}
                           aria-label={`Reducir cantidad de ${item.name}`}
                           className="grid size-9 place-items-center text-[#111111] transition-all duration-500 lux-ease hover:bg-[#111111] hover:text-white"
                         >
@@ -994,7 +1039,7 @@ function CartDrawer({
                         </span>
                         <button
                           type="button"
-                          onClick={() => onIncrease(item.id)}
+                          onClick={() => onIncrease(lineOf(item))}
                           aria-label={`Aumentar cantidad de ${item.name}`}
                           className="grid size-9 place-items-center text-[#111111] transition-all duration-500 lux-ease hover:bg-[#111111] hover:text-white"
                         >
@@ -1103,6 +1148,46 @@ function galleryOf(product: Producto) {
   return product.imagen_url ? [product.imagen_url] : []
 }
 
+/** Fotos de la variante; si aún no tiene, cae a la galería del producto (sin repetidos). */
+function galleryOfVariante(product: Producto, v: Variante | null) {
+  const base = galleryOf(product)
+  if (!v) return base
+  const propias = [v.imagen_url, ...v.galeria_imagenes].filter((u): u is string => Boolean(u))
+  if (propias.length === 0) return base
+  const unicas = [...new Set(propias)]
+  return unicas.length >= 3 ? unicas : [...unicas, ...base.filter((u) => !unicas.includes(u))]
+}
+
+function parseVariantes(value: unknown): Variante[] {
+  let raw: unknown = value
+  if (typeof raw === "string") {
+    try {
+      raw = JSON.parse(raw)
+    } catch {
+      return []
+    }
+  }
+  if (!Array.isArray(raw)) return []
+  const out: Variante[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue
+    const o = item as Record<string, unknown>
+    if (o.activo === false) continue
+    const variant_id = String(o.variant_id ?? "").trim()
+    const etiqueta = String(o.etiqueta ?? "").trim()
+    if (!variant_id || !etiqueta) continue
+    out.push({
+      variant_id,
+      sku: String(o.sku ?? "").trim(),
+      etiqueta,
+      color_hex: typeof o.color_hex === "string" && o.color_hex.trim() ? o.color_hex.trim() : null,
+      imagen_url: typeof o.imagen_url === "string" && o.imagen_url.trim() ? o.imagen_url.trim() : null,
+      galeria_imagenes: parseGallery(o.galeria_imagenes),
+    })
+  }
+  return out
+}
+
 function mapProducto(row: Record<string, unknown>): Producto {
   const stockValue = row.Stock == null ? null : Number(row.Stock)
   const ordenValue = row.orden == null ? null : Number(row.orden)
@@ -1120,6 +1205,7 @@ function mapProducto(row: Record<string, unknown>): Producto {
     proveedor: proveedorDe(row.id_producto_proveedor),
     es_oferta_semanal: row.es_oferta_semanal === true,
     precio_oferta: row.precio_oferta == null || !(Number(row.precio_oferta) > 0) ? null : Number(row.precio_oferta),
+    variantes: parseVariantes(row.variantes),
   }
 }
 
@@ -1148,9 +1234,11 @@ function ProductDetail({
   added: boolean
   onBack: () => void
   onOpen: (product: Producto) => void
-  onAdd: (product: Producto) => void
+  onAdd: (product: Producto, variante?: Variante) => void
 }) {
-  const images = galleryOf(product)
+  const [varianteId, setVarianteId] = useState<string | null>(product.variantes[0]?.variant_id ?? null)
+  const variante = product.variantes.find((v) => v.variant_id === varianteId) ?? null
+  const images = galleryOfVariante(product, variante)
   const [index, setIndex] = useState(0)
   const price = Number(product.Precio)
 
@@ -1179,7 +1267,8 @@ function ProductDetail({
 
       <div className="mt-8 grid items-start gap-10 lg:grid-cols-2 lg:gap-16">
         <div>
-          <div className="relative aspect-[3/4] overflow-hidden bg-[#ECE7E1]">
+          {/* Las fotos CJ son cuadradas (1:1): caja cuadrada y fondo blanco, sin recorte lateral ni franjas beige. */}
+          <div className="relative aspect-square overflow-hidden bg-white">
             {current ? (
               <img src={current} alt={product.Nombre} className="h-full w-full object-cover" />
             ) : (
@@ -1231,8 +1320,63 @@ function ProductDetail({
             {product.Nombre}
           </h2>
           <p className="mt-5 text-[13px] uppercase tracking-[0.2em] text-[#111111]">
-            {mxn.format(Number.isFinite(price) ? price : 0)} MXN
+            {descuentoPct(product) > 0 ? (
+              <>
+                <span className="mr-3 text-[#111111]/45 line-through">
+                  {mxn.format(Number.isFinite(price) ? price : 0)}
+                </span>
+                <span className="text-[#8B1E24]">{mxn.format(precioFinal(product))} MXN</span>
+                <span className="ml-3 text-[11px] text-[#8B1E24]">-{descuentoPct(product)}%</span>
+              </>
+            ) : (
+              <>{mxn.format(Number.isFinite(price) ? price : 0)} MXN</>
+            )}
           </p>
+
+          {product.variantes.length > 0 && (
+            <div className="mt-8" role="radiogroup" aria-label="Color / Tono">
+              <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">
+                Color / Tono{variante ? ` · ${variante.etiqueta}` : " · elige uno"}
+              </p>
+              {variante?.sku && (
+                <p className="mt-1 text-[11px] tracking-[0.12em] text-[#111111]/50">SKU {variante.sku}</p>
+              )}
+              <div className="mt-3 flex flex-wrap gap-2">
+                {product.variantes.map((v) => {
+                  const activa = v.variant_id === varianteId
+                  return (
+                    <button
+                      key={v.variant_id}
+                      type="button"
+                      role="radio"
+                      aria-checked={activa}
+                      onClick={() => {
+                        setVarianteId(v.variant_id)
+                        setIndex(0)
+                      }}
+                      className={`flex items-center gap-2 border px-3 py-2 text-[12px] tracking-[0.08em] transition-all duration-300 ${
+                        activa
+                          ? "border-[#111111] bg-[#111111] text-white"
+                          : "border-[#111111]/20 text-[#111111] hover:border-[#B89768]"
+                      }`}
+                    >
+                      {v.imagen_url || v.color_hex ? (
+                        <span
+                          className="size-4 shrink-0 overflow-hidden rounded-full border border-white/40"
+                          style={v.color_hex ? { backgroundColor: v.color_hex } : undefined}
+                        >
+                          {!v.color_hex && v.imagen_url ? (
+                            <img src={v.imagen_url} alt="" className="h-full w-full object-cover" />
+                          ) : null}
+                        </span>
+                      ) : null}
+                      {v.etiqueta}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
 
           <div className="mt-10">
             <p className="text-[11px] uppercase tracking-[0.22em] text-[#B89768]">Beneficios</p>
@@ -1255,13 +1399,18 @@ function ProductDetail({
 
           <button
             type="button"
-            onClick={() => onAdd(product)}
+            onClick={() => onAdd(product, variante ?? undefined)}
+            disabled={product.variantes.length > 0 && !variante}
             aria-live="polite"
-            className={`mt-8 w-full px-4 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-white transition-all duration-500 lux-ease ${
+            className={`mt-8 w-full px-4 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-white transition-all duration-500 lux-ease disabled:cursor-not-allowed disabled:opacity-50 ${
               added ? "bg-[#B89768]" : "bg-[#111111] hover:bg-[#8B1E24]"
             }`}
           >
-            {added ? "AÑADIDO ✓" : "AGREGAR AL CARRITO"}
+            {added
+              ? "AÑADIDO ✓"
+              : product.variantes.length > 0 && !variante
+                ? "ELIGE UN TONO"
+                : "AGREGAR AL CARRITO"}
           </button>
         </div>
       </div>
@@ -1776,6 +1925,7 @@ export default function Home() {
     const BASE = "id, Nombre, Beneficio, Precio, imagen_url, Stock, categoria, orden, galeria_imagenes, tipo_piel"
     // Si una columna opcional (oferta/proveedor) no es legible, reintenta sin ella.
     const intentos = [
+      `${BASE}, variantes, id_producto_proveedor, es_oferta_semanal, precio_oferta`,
       `${BASE}, id_producto_proveedor, es_oferta_semanal, precio_oferta`,
       `${BASE}, id_producto_proveedor, es_oferta_semanal`,
       `${BASE}, id_producto_proveedor`,
@@ -1800,11 +1950,17 @@ export default function Home() {
         setStatus("error")
         return
       }
-      // Solo se lista lo comprable: CJ, Stock > 0 y Precio > 0 (Dropi o agotados quedan ocultos).
+      // Solo se lista lo comprable: CJ, Stock > 0, Precio > 0 e imagen (Dropi, agotados o sin foto quedan ocultos).
       setProducts(
         (data ?? [])
           .map(mapProducto)
-          .filter((p) => p.proveedor === "CJ" && (p.Stock ?? 0) > 0 && Number(p.Precio) > 0),
+          .filter(
+            (p) =>
+              p.proveedor === "CJ" &&
+              (p.Stock ?? 0) > 0 &&
+              Number(p.Precio) > 0 &&
+              Boolean(p.imagen_url?.trim()),
+          ),
       )
       setStatus("ready")
     })()
@@ -1853,30 +2009,39 @@ export default function Home() {
     [cartItems],
   )
 
-  const addToCart = useCallback((product: Producto) => {
+  const addToCart = useCallback((product: Producto, variante?: Variante) => {
     const id = productId(product)
+    // Producto con variantes y sin tono elegido (tarjeta, oferta, Asesor): abre el detalle para elegir.
+    if (product.variantes.length > 0 && !variante) {
+      setSelectedId(id)
+      return
+    }
+    const lineId = variante ? `${id}#${variante.variant_id}` : id
     const price = precioFinal(product)
 
     setCartItems((items) => {
-      const existing = items.find((item) => item.id === id)
+      const existing = items.find((item) => lineOf(item) === lineId)
       if (existing) {
         return items.map((item) =>
-          item.id === id ? { ...item, quantity: item.quantity + 1 } : item,
+          lineOf(item) === lineId ? { ...item, quantity: item.quantity + 1 } : item,
         )
       }
       return [
         ...items,
         {
           id,
+          lineId,
           name: product.Nombre,
           price: Number.isFinite(price) ? price : 0,
-          image: product.imagen_url,
+          image: variante?.imagen_url ?? product.imagen_url,
           quantity: 1,
           proveedor: product.proveedor,
+          ...(variante ? { variant_id: variante.variant_id, sku: variante.sku, etiqueta: variante.etiqueta } : {}),
         },
       ]
     })
 
+    setIsCartOpen(true)
     setAddedProductId(id)
     if (addedTimerRef.current !== null) {
       window.clearTimeout(addedTimerRef.current)
@@ -1890,7 +2055,7 @@ export default function Home() {
   const increaseItem = useCallback((id: string) => {
     setCartItems((items) =>
       items.map((item) =>
-        item.id === id ? { ...item, quantity: item.quantity + 1 } : item,
+        lineOf(item) === id ? { ...item, quantity: item.quantity + 1 } : item,
       ),
     )
   }, [])
@@ -1899,14 +2064,14 @@ export default function Home() {
     setCartItems((items) =>
       items
         .map((item) =>
-          item.id === id ? { ...item, quantity: item.quantity - 1 } : item,
+          lineOf(item) === id ? { ...item, quantity: item.quantity - 1 } : item,
         )
         .filter((item) => item.quantity > 0),
     )
   }, [])
 
   const removeItem = useCallback((id: string) => {
-    setCartItems((items) => items.filter((item) => item.id !== id))
+    setCartItems((items) => items.filter((item) => lineOf(item) !== id))
   }, [])
 
   return (
@@ -2066,6 +2231,7 @@ export default function Home() {
 
           {selectedProduct && (
             <ProductDetail
+              key={productId(selectedProduct)}
               product={selectedProduct}
               products={products}
               added={addedProductId === productId(selectedProduct)}

@@ -9,6 +9,36 @@ type CheckoutItem = {
   price: number
   quantity: number
   image?: string | null
+  /** Variante CJ opcional (Color / Tono). Se valida contra productos.variantes; los pedidos sin ella no cambian. */
+  variant_id?: string
+  sku?: string
+}
+
+type VarianteDB = { variant_id: string; sku: string; etiqueta: string; imagen_url: string | null }
+
+function variantesDe(row: Record<string, unknown> | undefined): VarianteDB[] {
+  let raw: unknown = row?.variantes
+  if (typeof raw === "string") {
+    try {
+      raw = JSON.parse(raw)
+    } catch {
+      return []
+    }
+  }
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap((v) => {
+    if (!v || typeof v !== "object") return []
+    const o = v as Record<string, unknown>
+    if (o.activo === false || !o.variant_id || !o.etiqueta) return []
+    return [
+      {
+        variant_id: String(o.variant_id),
+        sku: String(o.sku ?? ""),
+        etiqueta: String(o.etiqueta),
+        imagen_url: typeof o.imagen_url === "string" && o.imagen_url ? o.imagen_url : null,
+      },
+    ]
+  })
 }
 
 type CheckoutBody = {
@@ -161,17 +191,19 @@ export async function POST(request: Request) {
     const supabase = getSupabaseAdmin()
     const ids = items.map((item) => item.id)
     // Con columnas de oferta; si la migración aún no existe, reintenta sin ellas (sin descuentos).
-    let catalog: Record<string, unknown>[] | null
-    let catalogError: unknown
-    ;({ data: catalog, error: catalogError } = await supabase
-      .from("productos")
-      .select("id, Nombre, Precio, imagen_url, id_producto_proveedor, Stock, precio_oferta, costo_origen")
-      .in("id", ids))
-    if (catalogError) {
-      ;({ data: catalog, error: catalogError } = await supabase
-        .from("productos")
-        .select("id, Nombre, Precio, imagen_url, id_producto_proveedor, Stock")
-        .in("id", ids))
+    let catalog: Record<string, unknown>[] | null = null
+    let catalogError: unknown = null
+    // Columnas opcionales (variantes / oferta): si una migración aún no existe, reintenta sin ellas.
+    const selects = [
+      "id, Nombre, Precio, imagen_url, id_producto_proveedor, Stock, precio_oferta, costo_origen, variantes",
+      "id, Nombre, Precio, imagen_url, id_producto_proveedor, Stock, precio_oferta, costo_origen",
+      "id, Nombre, Precio, imagen_url, id_producto_proveedor, Stock",
+    ]
+    for (const cols of selects) {
+      const res = await supabase.from("productos").select(cols).in("id", ids)
+      catalog = res.data as unknown as Record<string, unknown>[] | null
+      catalogError = res.error
+      if (!catalogError) break
     }
 
     if (catalogError) {
@@ -183,16 +215,31 @@ export async function POST(request: Request) {
     }
 
     const byId = new Map((catalog ?? []).map((row) => [String(row.id), row]))
+    let varianteInvalida = false
     const normalizedItems = items.map((item) => {
       const row = byId.get(String(item.id))
+      const base = String(row?.Nombre ?? "")
+      let variante: VarianteDB | undefined
+      if (item.variant_id) {
+        variante = variantesDe(row).find((v) => v.variant_id === String(item.variant_id))
+        if (!variante) varianteInvalida = true
+      }
       return {
         id: String(item.id),
-        name: String(row?.Nombre ?? ""),
+        name: variante ? `${base} — ${variante.etiqueta}` : base,
         price: row ? precioEfectivo(row) : NaN,
         quantity: Math.max(1, Math.floor(Number(item.quantity) || 1)),
-        image: row?.imagen_url ? String(row.imagen_url) : null,
+        image: variante?.imagen_url ?? (row?.imagen_url ? String(row.imagen_url) : null),
+        ...(variante ? { variant_id: variante.variant_id, sku: variante.sku, etiqueta: variante.etiqueta } : {}),
       }
     })
+
+    if (varianteInvalida) {
+      return Response.json(
+        { error: "El tono elegido ya no está disponible. Quita ese producto y vuelve a elegirlo." },
+        { status: 400 },
+      )
+    }
 
     if (
       normalizedItems.some(
